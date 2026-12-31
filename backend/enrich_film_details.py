@@ -12,6 +12,7 @@ import argparse
 import json
 import re
 import time
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -29,6 +30,8 @@ PEOPLE = {"directors": "P57", "writers": "P58", "producers": "P162", "composers"
           "cinematographers": "P344", "editors": "P1040"}
 PLACES = {"based_on": "P144", "filming_locations": "P915", "set_in": "P840", "subjects": "P921",
           "countries": "P495", "languages": "P364", "studios": "P272", "series": "P179"}
+# Plots, prizes and earnings are mostly written in the months after a release.
+RECENT = timedelta(days=120)
 ENGLISH_ARTICLE = "https://en.wikipedia.org/wiki/"
 
 
@@ -163,7 +166,8 @@ def build_update(movie, entity, names, summary):
         if value and not metadata.get(key):
             metadata[key] = value
     previous = metadata.get("film_facts")
-    if isinstance(previous, dict) and "plot" in previous:
+    # An empty plot is dropped, so that an article written since then is asked again.
+    if isinstance(previous, dict) and previous.get("plot"):
         facts["plot"] = previous["plot"]
     metadata["film_facts"] = {key: value for key, value in facts.items() if value or key == "plot"}
     return credits, metadata
@@ -180,6 +184,7 @@ def main():
     parser.add_argument("--apply", action="store_true", help="fetch details and save them")
     parser.add_argument("--plots", action="store_true", help="fetch missing plots for films that already have details")
     parser.add_argument("--refresh", action="store_true", help="also update films that already have details")
+    parser.add_argument("--recent", action="store_true", help="also update films that are unreleased or came out lately")
     parser.add_argument("--limit", type=int, default=5000)
     parser.add_argument("--cache", type=Path, help="keep finished Wikidata batches here")
     args = parser.parse_args()
@@ -189,7 +194,7 @@ def main():
         if args.plots:
             return add_plots(db, args.limit)
         movies = [movie for movie in db.scalars(select(Movie).order_by(Movie.tmdb_popularity.desc(), Movie.id))
-                  if args.refresh or not normalize_metadata(movie.provider_metadata).get("film_facts")][:args.limit]
+                  if args.refresh or (args.recent and movie.release_date >= date.today() - RECENT) or not normalize_metadata(movie.provider_metadata).get("film_facts")][:args.limit]
         matched = match_films(movies)
         print(json.dumps({"films_without_details": len(movies), "matched_by_identifier": len(matched)}))
         if not args.apply or not matched:

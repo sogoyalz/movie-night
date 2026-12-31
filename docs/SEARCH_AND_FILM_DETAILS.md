@@ -26,6 +26,12 @@ venv/bin/python enrich_film_details.py --plots    # plots, one article at a time
 
 Films match by TMDB id or Wikidata id only, never by title, and existing credits are kept. Both steps save as they go and can be stopped and run again. Facts come from Wikidata (CC0). Introductions and plots are Wikipedia excerpts (CC BY-SA 4.0), so the film page always shows the article link and licence. Scores and money figures are as recorded on Wikidata and can lag behind their original source.
 
+## New films every day
+
+`.github/workflows/new-films.yml` runs once a day, and by hand from the Actions tab. It adds up to 40 newly popular films from TMDB, corrects dates, status and missing artwork for films that are not out yet, then fetches their details and plots. Films released in the last 120 days are checked again, because plots and earnings are written after a release.
+
+It needs two repository secrets: `TMDB_API_KEY`, and `CATALOG_DATABASE_URL` for a database role that can only read and write the `movies` table. To see what a run would do without saving: `python add_new_films.py`.
+
 ## Demo films
 
 Demo entries carry stock photos. Homepage, discovery and related-film selections leave them out whenever the catalog holds a real film, and rankings list them last.

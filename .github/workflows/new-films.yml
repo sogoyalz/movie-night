@@ -1,0 +1,35 @@
+name: Add new films
+on:
+  schedule:
+    - cron: '20 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: new-films
+jobs:
+  films:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.CATALOG_DATABASE_URL }}
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+    steps:
+      - name: Check that the secrets are set
+        run: test -n "$DATABASE_URL" && test -n "$TMDB_API_KEY"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: python -m pip install -r requirements.txt
+        working-directory: backend
+      - run: python add_new_films.py --apply
+        working-directory: backend
+      # Wikipedia and Wikidata do not depend on TMDB answering, so these still run if the step above fails.
+      - run: python enrich_film_details.py --apply --recent
+        if: ${{ !cancelled() }}
+        working-directory: backend
+      - run: python enrich_film_details.py --plots
+        if: ${{ !cancelled() }}
+        working-directory: backend

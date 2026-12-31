@@ -48,7 +48,7 @@ function AccountForm() {
         {mutation.isError ? <p role="alert">{accountError(mutation.error)}</p> : null}
         <button className="cta-button" disabled={mutation.isPending}>{mutation.isPending ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
       </form>
-      <p><Link href="/account-security">Forgot your password? Use a recovery code</Link></p>
+      <p><Link href="/account-security" style={{ display: 'inline-block', padding: '6px 0' }}>Forgot your password? Use a recovery code</Link></p>
       <button className="cta-button secondary-button" style={{ marginTop: 16 }} disabled={mutation.isPending} onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); mutation.reset() }}>{mode === 'login' ? 'New here? Create an account' : 'Already registered? Sign in'}</button>
     </section>
   </main>

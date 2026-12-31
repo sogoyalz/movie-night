@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { FilmPage } from '@/components/movies/FilmPage'
 import { FilmLightStyle } from '@/components/shared/FilmLightStyle'
 import { filmLight } from '@/lib/film-tint'
@@ -9,11 +10,12 @@ type Props = { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const movie = await getMovie((await params).slug)
+  if (movie === 'missing') return { title: 'Movie not found' }
   if (!movie) return { title: 'Film' }
   const title = `${movie.title} (${movie.release_date.slice(0, 4)})`
   const description = (movie.overview || movie.facts.summary || `Cast, story and details for ${movie.title}.`).slice(0, 200)
   const image = movie.backdrop_url || movie.poster_url
-  return { title, description, openGraph: { title, description, type: 'video.movie', images: image ? [image] : undefined } }
+  return { title, description, alternates: { canonical: `/movies/${encodeURIComponent(movie.slug)}` }, openGraph: { title, description, type: 'video.movie', images: image ? [image] : undefined } }
 }
 
 function structuredData(movie: MovieDetail) {
@@ -28,6 +30,7 @@ function structuredData(movie: MovieDetail) {
 export default async function MoviePage({ params }: Props) {
   const { slug } = await params
   const movie = await getMovie(slug)
+  if (movie === 'missing') notFound()
   return <>
     <FilmLightStyle light={movie ? await filmLight(movie) : undefined} />
     {movie && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData(movie) }} />}

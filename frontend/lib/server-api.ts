@@ -14,10 +14,11 @@ const BACKEND_BASE_URL =
 export const getHomePagePayload = () => fetchHomePagePayload(BACKEND_BASE_URL)
 
 /** Kept between visits, so a film seen before opens while the API is asleep.
- *  Null when the film is missing or was never fetched; the browser then takes over. */
-export const getMovie = cache(async (slug: string): Promise<MovieDetail | null> => {
+ *  Null when the API did not answer; the browser then takes over. */
+export const getMovie = cache(async (slug: string): Promise<MovieDetail | 'missing' | null> => {
   try {
     const response = await fetch(`${BACKEND_BASE_URL}/api/movies/slug/${encodeURIComponent(slug)}`, { next: { revalidate: FRESH_SECONDS }, signal: AbortSignal.timeout(HOME_WAIT_MS) })
+    if (response.status === 404) return 'missing'
     return response.ok ? await response.json() : null
   } catch {
     return null
@@ -76,3 +77,10 @@ export const getPerson = cache((name: string) => read<PersonProfile>(`people?${n
 export const getCollections = () => read<CollectionShelf[]>('collections')
 export const getCollection = cache((kind: CollectionKind, name: string) => read<FilmCollection>(`collections/${kind}?${new URLSearchParams({ name })}`))
 export const getBoxOffice = () => read<BoxOfficeCharts>('box-office')
+
+/** Every film's address. Throws when the API is unavailable; an earlier answer is kept for a day. */
+export async function getFilmAddresses(): Promise<{ slug: string; changed: string }[]> {
+  const response = await fetch(`${BACKEND_BASE_URL}/api/film-addresses`, { next: { revalidate: 86_400 }, signal: AbortSignal.timeout(55_000) })
+  if (!response.ok) throw new Error(`The film list answered ${response.status}`)
+  return response.json()
+}

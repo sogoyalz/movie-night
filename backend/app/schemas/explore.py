@@ -1,6 +1,13 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 
 from app.schemas.movie import MovieSummary
+
+
+class FilmAddress(BaseModel):
+    slug: str
+    changed: datetime
 
 
 class CreditedFilm(MovieSummary):

@@ -5,14 +5,17 @@ import { SiteFooter } from '@/components/shared/SiteFooter'
 
 import { SiteHeader } from '@/components/shared/SiteHeader'
 
+import { SITE_URL } from '@/lib/site'
 import './globals.css'
 import { Providers } from './providers'
 
 const siteFont = localFont({ src:'../public/fonts/red-hat-display-variable.woff2', variable:'--font-sans', display:'swap', weight:'300 900', adjustFontFallback:'Arial' })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: { default: 'Movie Night', template: '%s · Movie Night' },
   description: 'Discover films, save your watchlist, and choose what to watch together.',
+  openGraph: { siteName: 'Movie Night', type: 'website' },
 }
 
 export default async function RootLayout({

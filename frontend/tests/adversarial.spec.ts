@@ -4,7 +4,7 @@ const dialogName = 'What’s on your mind?'
 
 test('editing a search cannot leave clickable results for the previous query', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+  await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: dialogName })
   const input = dialog.getByRole('textbox', { name: 'Search movies' })
   await input.fill('Fixture Movie 00')
@@ -19,7 +19,7 @@ test('editing a search cannot leave clickable results for the previous query', a
 
 test('clearing search preserves keyboard input focus', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+  await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: dialogName })
   const input = dialog.getByRole('textbox', { name: 'Search movies' })
   await input.fill('Fixture')
@@ -31,16 +31,16 @@ test('clearing search preserves keyboard input focus', async ({ page }) => {
 
 test('query-only Back and Forward dismiss an open search', async ({ page }) => {
   await page.goto('/search?q=Fixture')
-  await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+  await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: dialogName })
   await dialog.getByRole('textbox', { name: 'Search movies' }).fill('Chat')
   await dialog.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page).toHaveURL(/q=Chat$/)
-  await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+  await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
   await page.goBack()
   await expect(page).toHaveURL(/q=Fixture$/)
   await expect(dialog).toBeHidden()
-  await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+  await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
   await page.goForward()
   await expect(page).toHaveURL(/q=Chat$/)
   await expect(dialog).toBeHidden()
@@ -48,7 +48,7 @@ test('query-only Back and Forward dismiss an open search', async ({ page }) => {
 
 test('dialog padding is inside the modal while the backdrop dismisses it', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+  await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: dialogName })
   await dialog.click({ position: { x: 2, y: 2 } })
   await expect(dialog).toBeVisible()
@@ -113,7 +113,7 @@ test('search recovers from failed requests and announces empty results', async (
     return route.continue()
   })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+  await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: dialogName })
   const input = dialog.getByRole('textbox', { name: 'Search movies' })
   await input.fill('Fixture')
@@ -137,7 +137,7 @@ test('search keeps page controls inert and remains usable across mobile and desk
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
   for (let attempt = 0; attempt < 3; attempt++) {
-    await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+    await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: dialogName })
     for (let i = 0; i < 6; i++) {
       await page.keyboard.press('Tab')
@@ -147,9 +147,9 @@ test('search keeps page controls inert and remains usable across mobile and desk
     }
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Open search — ⌘ K', exact: true })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true })).toBeFocused()
   }
-  await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+  await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
   await page.setViewportSize({ width: 1440, height: 1000 })
   const dialog = page.getByRole('dialog', { name: dialogName })
   await dialog.getByRole('textbox', { name: 'Search movies' }).fill('Fixture Movie 00')
@@ -222,7 +222,7 @@ test('obsolete slow search requests are cancelled without duplicate replacement 
   })
   try {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Open search — ⌘ K', exact: true }).click()
+    await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: dialogName })
     const input = dialog.getByRole('textbox', { name: 'Search movies' })
     await input.fill('Fixture')

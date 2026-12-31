@@ -2,10 +2,13 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from sqlalchemy import func, not_, select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas.explore import BoxOfficeCharts, CollectionShelf, CreditedFilm, FilmCollection, FilmTakings, PersonProfile, ReelFilm, ReelPage
+from app.models.movie import Movie
+from app.repositories.movies import demo_expression
+from app.schemas.explore import BoxOfficeCharts, CollectionShelf, CreditedFilm, FilmAddress, FilmCollection, FilmTakings, PersonProfile, ReelFilm, ReelPage
 from app.services.box_office import box_office_charts, film_takings
 from app.services.collections import collection, collection_index
 from app.services.movie_serialization import serialize_summary
@@ -13,6 +16,13 @@ from app.services.people import person_profile
 from app.services.reel import reel_page
 
 router = APIRouter()
+
+
+@router.get("/film-addresses", response_model=list[FilmAddress])
+def read_film_addresses(db: Session = Depends(get_db)):
+    """Every film's address, for the sitemap."""
+    rows = db.execute(select(Movie.slug, func.coalesce(Movie.updated_at, Movie.created_at)).where(not_(demo_expression())).order_by(Movie.tmdb_popularity.desc(), Movie.id).limit(50_000))
+    return [FilmAddress(slug=slug, changed=changed) for slug, changed in rows]
 
 
 @router.get("/people", response_model=PersonProfile)

@@ -10,6 +10,8 @@ export function formatCurrency(value: number) {
     style: 'currency',
     currency: 'USD',
     notation: 'compact',
+    // Stated outright: without it Node writes $40.0M where browsers write $40M.
+    minimumFractionDigits: 0,
     maximumFractionDigits: 1,
   }).format(value)
 }

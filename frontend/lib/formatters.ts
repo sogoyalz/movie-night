@@ -36,3 +36,9 @@ export function formatRuntime(runtime: string | null) {
 export function largeStill(url: string | null | undefined): string | null {
   return url ? url.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+\//, '$1w1280/') : null
 }
+
+/** 1 becomes "1st", 12 becomes "12th". */
+export function ordinal(value: number) {
+  const ending = value % 100 > 10 && value % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'
+  return `${value.toLocaleString('en-US')}${ending}`
+}

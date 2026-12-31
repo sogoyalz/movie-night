@@ -11,11 +11,13 @@ const PUBLIC_PATHS = [
   /^search(\/(instant|suggest|dashboard))?$/,
   /^analytics\/(dashboard|compare)$/,
   /^analytics\/movie\/\d+(\/history|\/sentiment\/timeline)?$/,
+  /^(people|box-office|reel)$/,
+  /^box-office\/film\/\d+$/,
   /^ai\/movie\/\d+$/,
 ]
 
 // Free text has endless variations, so searches are kept at the edge but not in the longer-lived store.
-const STORED_PARAMS = new Set(['status', 'genre', 'studio', 'director', 'franchise', 'year', 'sort', 'page', 'page_size', 'limit'])
+const STORED_PARAMS = new Set(['status', 'genre', 'studio', 'director', 'franchise', 'year', 'sort', 'page', 'page_size', 'limit', 'name', 'seed'])
 
 export const isPublicCatalog = (path: string) => PUBLIC_PATHS.some(pattern => pattern.test(path))
 

@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { CastList } from '@/components/movies/CastList'
+import { FilmMoney } from '@/components/movies/FilmMoney'
 import { FilmRecord } from '@/components/movies/FilmRecord'
 import { FilmStory } from '@/components/movies/FilmStory'
 import { MovieHero } from '@/components/movies/MovieHero'
@@ -44,6 +46,7 @@ export function FilmPage({ slug, initialMovie }: { slug: string; initialMovie?: 
       <FilmStory movie={movie} />
       <CastList movie={movie} />
       {movie.trailer_embed_url && <Reveal><section className="cinema-trailer"><h2 className="film-heading">Trailer</h2><div className="video-shell"><iframe loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen src={movie.trailer_embed_url} title={`${movie.title} trailer`} /></div></section></Reveal>}
+      <FilmMoney movie={movie} />
       <FilmRecord movie={movie} />
       <details ref={syncInsights} onToggle={event => setInsightsOpen(event.currentTarget.open)} className="cinema-details">
         <summary>Audience data <span>Attention scores, estimates and how they are made</span></summary>
@@ -54,6 +57,7 @@ export function FilmPage({ slug, initialMovie }: { slug: string; initialMovie?: 
       </details>
       {/* Last, because it loads late and would push anything below it. */}
       <RelatedFilms movieId={movie.id} />
+      <Link className="onward" href={movie.genres[0] ? `/reel?genre=${encodeURIComponent(movie.genres[0])}` : '/reel'}><strong>Keep going in the Reel</strong><span>{movie.genres[0] ? `One ${movie.genres[0].toLowerCase()} film at a time, each with a fact worth knowing.` : 'One film at a time, each with a fact worth knowing.'}</span></Link>
     </div>
   </main>
 }

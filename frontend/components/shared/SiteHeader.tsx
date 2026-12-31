@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bookmark, Compass, Film, History, Menu, Search, Users, X } from 'lucide-react'
+import { Bookmark, Compass, Film, GalleryVertical, History, Menu, Search, Users, X } from 'lucide-react'
 import { SearchBar } from './SearchBar'
 import { SearchStarters } from './SearchStarters'
 import { useAccount } from '@/lib/account'
 
-const navItems = [{ href:'/movies', label:'Library' },{ href:'/discover', label:'Discover' },{ href:'/recommendations', label:'Movie Match' },{ href:'/movie-night', label:'Group Night' }]
-const quickItems = [{ href:'/movies',label:'Library',icon:Film },{ href:'/discover',label:'Discover',icon:Compass },{ href:'/movie-night',label:'Group Night',icon:Users },{ href:'/watchlist',label:'Watchlist',icon:Bookmark }]
+const navItems = [{ href:'/reel', label:'The Reel' },{ href:'/movies', label:'Library' },{ href:'/discover', label:'Discover' },{ href:'/recommendations', label:'Movie Match' },{ href:'/movie-night', label:'Group Night' }]
+const quickItems = [{ href:'/reel',label:'Reel',icon:GalleryVertical },{ href:'/movies',label:'Library',icon:Film },{ href:'/discover',label:'Discover',icon:Compass },{ href:'/movie-night',label:'Group Night',icon:Users },{ href:'/watchlist',label:'Watchlist',icon:Bookmark }]
 
 function openSearch(dialog:HTMLDialogElement|null, trigger?:HTMLButtonElement) { trigger?.focus(); dialog?.showModal(); dialog?.querySelector<HTMLInputElement>('input')?.focus() }
 

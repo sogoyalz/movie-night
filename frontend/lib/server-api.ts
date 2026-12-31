@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { cache } from 'react'
-import type { MovieDetail, MovieSummary } from '@/lib/api'
+import type { BoxOfficeCharts, MovieDetail, MovieSummary, PersonProfile } from '@/lib/api'
 import { FRESH_SECONDS } from '@/lib/catalog-cache'
 import { fetchHomePagePayload, HOME_WAIT_MS } from '@/lib/home-payload'
 
@@ -61,3 +61,15 @@ export async function getFirstFilm(filters: Record<string, string>): Promise<Mov
     return undefined
   }
 }
+
+async function read<T>(path: string): Promise<T | null> {
+  try {
+    const response = await fetch(`${BACKEND_BASE_URL}/api/${path}`, { next: { revalidate: FRESH_SECONDS }, signal: AbortSignal.timeout(HOME_WAIT_MS) })
+    return response.ok ? await response.json() : null
+  } catch {
+    return null
+  }
+}
+
+export const getPerson = cache((name: string) => read<PersonProfile>(`people?${new URLSearchParams({ name })}`))
+export const getBoxOffice = () => read<BoxOfficeCharts>('box-office')

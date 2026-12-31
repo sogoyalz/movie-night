@@ -21,8 +21,8 @@ export function FilmRecord({ movie }: { movie: MovieDetail }) {
     <h2 className="film-heading" id="record-title">Film details</h2>
     <div className="film-record">
       <Group title="Behind the camera" rows={[
-        ['Director', linked(movie.directors, '/people')], ['Writer', linked(movie.writers, '/people')], ['Producer', list(facts.producers)],
-        ['Music', list(facts.composers)], ['Cinematography', list(facts.cinematographers)], ['Editing', list(facts.editors)],
+        ['Director', linked(movie.directors, '/people')], ['Writer', linked(movie.writers, '/people')], ['Producer', linked(facts.producers, '/people')],
+        ['Music', linked(facts.composers, '/people')], ['Cinematography', linked(facts.cinematographers, '/people')], ['Editing', linked(facts.editors, '/people')],
       ]} />
       <Group title="Production" rows={[
         ['Studio', linked(movie.studios, '/studios')], ['Country', list(facts.countries)], ['Language', list(facts.languages)],

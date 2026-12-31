@@ -347,12 +347,38 @@ export interface DiscoveryDashboardResponse {
   editorial_collections: Record<string, MovieSummary[]>
 }
 
+export interface CreditedFilm extends MovieSummary { jobs: string[]; character: string | null; box_office_usd: number | null }
+
+export interface PersonProfile {
+  name: string
+  roles: string[]
+  film_count: number
+  films: CreditedFilm[]
+  genres: string[]
+  collaborators: { name: string; role: string; film_count: number }[]
+  box_office_usd: number
+  box_office_films: number
+}
+
+export interface EarningFilm { id: number; slug: string; title: string; year: number; poster_url: string | null; genres: string[]; box_office_usd: number | null; budget_usd: number | null; multiple: number | null }
+
+export interface BoxOfficeCharts { film_count: number; top_earners: EarningFilm[]; best_returns: EarningFilm[]; biggest_budgets: EarningFilm[]; yearly_winners: EarningFilm[] }
+
+export interface FilmTakings { box_office_usd: number | null; budget_usd: number | null; multiple: number | null; rank: number | null; ranked_films: number; year_rank: number | null; year_films: number }
+
+export interface ReelFilm extends MovieSummary { hook: string | null }
+export interface ReelPage { items: ReelFilm[]; next_page: number | null }
+
 export interface MaintenanceJobAck {
   job_id: string
   status: 'queued' | 'running' | 'completed' | 'failed'
 }
 
 export const movieApi = {
+  getPerson: async (name: string) => (await api.get<PersonProfile>('/api/people', { params: { name } })).data,
+  getBoxOffice: async () => (await api.get<BoxOfficeCharts>('/api/box-office')).data,
+  getTakings: async (id: number) => (await api.get<FilmTakings>(`/api/box-office/film/${id}`)).data,
+  getReel: async (params: { seed: number; page: number; genre?: string }) => (await api.get<ReelPage>('/api/reel', { params })).data,
   getCatalog: async (limit = 50) => (await api.get<MovieSummary[]>('/api/movies', { params: { limit } })).data,
   browseCatalog: async (params: Record<string, string | number | undefined>, signal?: AbortSignal) =>
     (await api.get<PaginatedMovieResponse>('/api/movies/browse', { params, signal })).data,

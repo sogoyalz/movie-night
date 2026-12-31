@@ -35,6 +35,10 @@ export default async function Home() {
     <CinemaHero spotlight={spotlight} />
     <div className="home-content">
       <section id="tonight" className="home-chapter"><Reveal><SectionHeading title="Everyone’s watching" href="/movies" action="See the library" />{homepage ? <TrendingMovies movies={homepage.trending} /> : <EmptyState title="Films are on their way" description="They’ll appear here once the film library is awake." />}</Reveal></section>
+      <section className="home-chapter explore-doors" aria-label="More ways in">
+        <Link className="explore-door" href="/reel"><strong>The Reel</strong><span>Scroll through films one at a time, each with a fact worth knowing.</span></Link>
+        <Link className="explore-door" href="/box-office"><strong>Box office</strong><span>What films cost, what they earned, and which tiny ones got rich.</span></Link>
+      </section>
       <RecentFilms />
       <Reveal><section className="night-panel" aria-labelledby="social-title">
         <div><h2 id="social-title">Pick a film your friends will like too</h2><p>Invite up to eight people. Everyone votes in private, then you see what matched.</p><Link className="cta-button" href="/movie-night">Start a movie night</Link></div>

@@ -29,9 +29,10 @@ test('detail renders complete analysis with honest empty evidence', async ({ pag
 test('director pages paginate and remain usable on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/people/Jane%20Doe')
-  await expect(page.getByText('60 films, most talked-about first.')).toBeVisible()
-  await page.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(page.getByText('Page 2 of 2')).toBeVisible()
+  await expect(page.getByText('60 films', { exact: true })).toBeVisible()
+  await expect(page.locator('.credit-list li')).toHaveCount(24)
+  await page.getByRole('button', { name: 'Show all 60 films' }).click()
+  await expect(page.locator('.credit-list li')).toHaveCount(60)
 })
 
 test('proxy does not publicly cache maintenance errors', async ({ request }) => {

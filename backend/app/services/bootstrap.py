@@ -1,0 +1,26 @@
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import models as _models  # noqa: F401
+from app.core.config import settings
+from app.db.base import Base
+from app.db.session import engine
+from app.models.movie import Movie
+from app.services.bundled_catalog import bundled_movies
+
+
+def initialize_database() -> None:
+    if settings.AUTO_CREATE_TABLES:
+        Base.metadata.create_all(bind=engine)
+
+
+def seed_database_if_empty(db: Session) -> None:
+    if settings.tmdb_api_configured:
+        return
+
+    existing_movie = db.scalar(select(Movie.id).limit(1))
+    if existing_movie is not None:
+        return
+
+    db.add_all(bundled_movies())
+    db.commit()

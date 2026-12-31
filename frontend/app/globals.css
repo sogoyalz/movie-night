@@ -1,0 +1,5 @@
+@layer foundation, product;
+@import '../styles/foundation.css' layer(foundation);
+@import '../styles/design-system.css' layer(product);
+@import '../styles/experience.css' layer(product);
+@import '../styles/screen.css' layer(product);

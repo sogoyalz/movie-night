@@ -4,6 +4,7 @@ import { TrendingMovies } from '@/components/home/TrendingMovies'
 import { ReleasedMovies } from '@/components/home/ReleasedMovies'
 import { UpcomingMovies } from '@/components/home/UpcomingMovies'
 import { HomeSignalOverview } from '@/components/home/HomeSignalOverview'
+import { RecentFilms } from '@/components/home/RecentFilms'
 import { BuzzRanking } from '@/components/home/BuzzRanking'
 import { MovieArtwork } from '@/components/shared/MovieArtwork'
 import { SectionHeading } from '@/components/shared/SectionHeading'
@@ -34,6 +35,7 @@ export default async function Home() {
     <CinemaHero spotlight={spotlight} />
     <div className="home-content">
       <section id="tonight" className="home-chapter"><Reveal><SectionHeading title="Everyone’s watching" href="/movies" action="See the library" />{homepage ? <TrendingMovies movies={homepage.trending} /> : <EmptyState title="Films are on their way" description="They’ll appear here once the film library is awake." />}</Reveal></section>
+      <RecentFilms />
       <Reveal><section className="night-panel" aria-labelledby="social-title">
         <div><h2 id="social-title">Pick a film your friends will like too</h2><p>Invite up to eight people. Everyone votes in private, then you see what matched.</p><Link className="cta-button" href="/movie-night">Start a movie night</Link></div>
         {ballot.length === 3 && <figure><ul>{ballot.map((film, i) => <li key={film.id}><span className="ballot-poster"><MovieArtwork src={film.poster_url} title={film.title} genres={film.genres} year={Number(film.release_date.slice(0, 4))} /></span><strong>{film.title}</strong><span>{exampleVotes[i]}</span></li>)}</ul><figcaption>An example of how a vote turns out</figcaption></figure>}

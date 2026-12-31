@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
@@ -12,6 +12,7 @@ import { RelatedFilms } from '@/components/movies/RelatedFilms'
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/QueryState'
 import { Reveal } from '@/components/shared/Reveal'
 import { movieApi, type MovieDetail } from '@/lib/api'
+import { rememberFilm } from '@/lib/viewing-history'
 
 const MovieInsights = dynamic(() => import('@/components/movies/MovieInsights').then(module => module.MovieInsights), { loading: () => <LoadingState title="Opening film insights" description="Loading the stored analysis and film context." /> })
 const isMissing = (error: unknown) => isAxiosError(error) && error.response?.status === 404
@@ -27,6 +28,7 @@ export function FilmPage({ slug, initialMovie }: { slug: string; initialMovie?: 
     retry: (count, error) => !isMissing(error) && count < 3,
   })
   const movie = movieQuery.data
+  useEffect(() => { if (movie) rememberFilm(movie) }, [movie])
 
   if (!movie) {
     return <main className="page-shell">

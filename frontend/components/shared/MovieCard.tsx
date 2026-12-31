@@ -2,11 +2,11 @@
 
 import { useState, ViewTransition } from 'react'
 import Link from 'next/link'
-import type { MovieSummary } from '@/lib/api'
 import { formatRuntime } from '@/lib/formatters'
+import type { CardFilm } from '@/lib/viewing-history'
 import { MovieArtwork } from './MovieArtwork'
 
-export function MovieCard({ movie, wide = false, note }: { movie: MovieSummary; wide?: boolean; note?: string }) {
+export function MovieCard({ movie, wide = false, note }: { movie: CardFilm; wide?: boolean; note?: string }) {
   // Named only once chosen: the same film can appear twice on a page, but a transition name cannot.
   const [chosen, setChosen] = useState(false)
   const rating = movie.rotten_tomatoes ? `${movie.rotten_tomatoes} RT` : movie.imdb_rating ? `IMDb ${movie.imdb_rating}` : movie.status === 'released' ? formatRuntime(movie.runtime) : 'Coming soon'

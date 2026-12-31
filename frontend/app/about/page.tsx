@@ -17,6 +17,7 @@ export default function AboutPage() {
     <p> Attention scores and revenue estimates are labeled separately from sourced observations. Forecasts are experimental and are not validated predictions.</p>
     <h2>Your account</h2>
     <p>Your watchlist and recommendation preferences belong to your account. Movie-night members can see member names and room progress; votes remain private until the reveal. Rooms expire after 24 hours.</p>
+    <p>The films you open and your past searches are listed on the <Link href="/history">History</Link> page. That list is kept in your browser, not in your account, and you can clear it there.</p>
     <p>You can change your password, sign out other browsers, download your data and permanently delete your account in <Link href="/account-security">Account security</Link>. Deletion also removes rooms you host. Backups may retain earlier copies until the operator’s backup retention period ends. Recovery must reapply account deletions before the service resumes.</p>
     <p>Save a recovery code after creating your account. Without a saved code, the app cannot recover a forgotten password.</p>
     <p><Link href="/movies" className="cta-button">Explore the library</Link></p>

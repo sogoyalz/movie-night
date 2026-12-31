@@ -14,7 +14,8 @@ from app.models.movie import Movie
 from app.repositories.movies import summary_analytics_option
 from app.services.authentication import COOKIE, create_session, current_session, hash_password, passwords, require_same_origin, throttle_auth, token_digest, verify_password, now
 
-from app.schemas.account import AuthState, Ok, RecoveryCode, RevokedSessions, WatchlistPage, AccountExport
+from app.services.password_rules import weak_password
+from app.schemas.account import AuthState, Ok, RecoveryCode, RevokedSessions, SignedInBrowser, WatchlistPage, AccountExport
 
 router = APIRouter()
 
@@ -34,10 +35,17 @@ class WatchStatus(BaseModel):
     status: Literal["planned", "watched"]
 
 
+def require_strong(password: str, username: str):
+    reason = weak_password(password, username)
+    if reason:
+        raise HTTPException(400, reason)
+
+
 @router.post("/auth/register", status_code=201, response_model=AuthState)
 def register(payload: Credentials, request: Request, response: Response, db: Session = Depends(get_db)):
     require_same_origin(request)
     throttle_auth(request, payload.username)
+    require_strong(payload.password, payload.username)
     account = Account(username=payload.username, password_hash=hash_password(payload.password))
     db.add(account)
     try:
@@ -182,6 +190,7 @@ def recovery_code(payload: RecoverySetup, request: Request, response: Response, 
 def recover(payload: RecoveryReset, request: Request, response: Response, db: Session = Depends(get_db)):
     require_same_origin(request)
     throttle_auth(request, payload.username)
+    require_strong(payload.password, payload.username)
     # Hash before lookup so unknown usernames do not take a distinct fast path.
     password_hash = hash_password(payload.password)
     recovered = db.execute(update(Account).where(
@@ -221,6 +230,7 @@ def _reauthenticate(payload: RecoverySetup, request: Request, session: LoginSess
 def change_password(payload: PasswordChange, request: Request, response: Response,
                     session: LoginSession = Depends(current_session), db: Session = Depends(get_db)):
     account = _reauthenticate(payload, request, session, db)
+    require_strong(payload.new_password, account.username)
     account.password_hash = hash_password(payload.new_password)
     account.recovery_hash = None
     db.execute(delete(LoginSession).where(LoginSession.account_id == account.id))
@@ -236,6 +246,32 @@ def revoke_other_sessions(payload: RecoverySetup, request: Request, response: Re
     db.commit()
     response.headers["Cache-Control"] = "private, no-store"
     return {"revoked": removed}
+
+
+def _public_id(session: LoginSession) -> str:
+    # Names a session without handing out anything that could be used to sign in.
+    return token_digest("session:" + session.token_hash)[:20]
+
+
+@router.get("/auth/sessions", response_model=list[SignedInBrowser])
+def list_sessions(response: Response, session: LoginSession = Depends(current_session), db: Session = Depends(get_db)):
+    rows = db.scalars(select(LoginSession).where(LoginSession.account_id == session.account_id, LoginSession.expires_at > now())
+        .order_by(LoginSession.expires_at.desc()))
+    response.headers["Cache-Control"] = "private, no-store"
+    return sorted(({"id": _public_id(row), "device": row.device, "signed_in_at": row.created_at, "current": row.token_hash == session.token_hash}
+        for row in rows), key=lambda row: not row["current"])
+
+
+@router.delete("/auth/sessions/{session_id}", response_model=Ok)
+def end_session(session_id: str, response: Response, session: LoginSession = Depends(current_session), db: Session = Depends(get_db)):
+    rows = db.scalars(select(LoginSession).where(LoginSession.account_id == session.account_id, LoginSession.token_hash != session.token_hash))
+    chosen = next((row for row in rows if _public_id(row) == session_id), None)
+    if chosen is None:
+        raise HTTPException(404, "That browser is already signed out")
+    db.delete(chosen)
+    db.commit()
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"ok": True}
 
 
 @router.get("/auth/export", response_model=AccountExport)

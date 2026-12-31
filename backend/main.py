@@ -208,6 +208,8 @@ def shutdown_event():
 # ---------------------------------------------------------------------------
 @app.get("/", include_in_schema=False)
 def root():
+    if settings.is_production:
+        return {"service": settings.APP_NAME, "status": "running"}
     return {
         "service": settings.APP_NAME,
         "version": settings.APP_VERSION,
@@ -219,7 +221,9 @@ def root():
 
 @app.get("/health", tags=["system"])
 def health_check():
-    """Full health check including integration status."""
+    """Integration details are for local use; the public answer says only that the API is up."""
+    if settings.is_production:
+        return {"status": "healthy"}
     return {
         "status": "healthy",
         "service": settings.APP_NAME,
@@ -244,8 +248,6 @@ def liveness_check():
 @app.get("/health/ready", tags=["system"])
 def readiness_check():
     """Readiness requires the schema for every enabled persisted feature."""
-    startup_status = get_startup_sync_status()
-    job = startup_status.get("job")
     try:
         with SessionLocal() as db:
             assert_schema_ready(db)
@@ -258,6 +260,6 @@ def readiness_check():
         content={
             "status": "ready" if ready else "warming",
             "ready": ready,
-            "startup_sync": startup_status,
+            **({} if settings.is_production else {"startup_sync": get_startup_sync_status()}),
         },
     )

@@ -31,6 +31,13 @@ class RevokedSessions(PrivateResponse):
     revoked: int
 
 
+class SignedInBrowser(PrivateResponse):
+    id: str
+    device: str | None
+    signed_in_at: datetime | None
+    current: bool
+
+
 class SavedMovie(PrivateResponse):
     movie: MovieSummary
     status: Literal['planned', 'watched']

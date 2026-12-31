@@ -17,6 +17,7 @@ from app.models.account import Account, LoginSession
 from app.models.movie_night import NightMember
 from app.services.cache import ExpiringMap
 from app.services.client_identity import client_identity, peer_identity
+from app.services.devices import device_name
 from app.services.redis_store import sliding_window_allow
 from contextlib import contextmanager
 
@@ -96,7 +97,8 @@ def create_session(db: Session, account: Account, request: Request, response: Re
         db.delete(expired)
     token = secrets.token_urlsafe(32)
     session = LoginSession(token_hash=token_digest(token), account_id=account.id,
-                           csrf_token=secrets.token_hex(32), expires_at=now() + timedelta(seconds=SESSION_SECONDS))
+                           csrf_token=secrets.token_hex(32), expires_at=now() + timedelta(seconds=SESSION_SECONDS),
+                           created_at=now(), device=device_name(request.headers.get("user-agent")))
     db.add(session)
     db.commit()
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,

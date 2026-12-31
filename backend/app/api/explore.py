@@ -1,12 +1,13 @@
-"""Pages made for wandering: people, box office and the Reel."""
-from typing import Annotated
+"""Pages made for wandering: people, collections, box office and the Reel."""
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas.explore import BoxOfficeCharts, CreditedFilm, FilmTakings, PersonProfile, ReelFilm, ReelPage
+from app.schemas.explore import BoxOfficeCharts, CollectionShelf, CreditedFilm, FilmCollection, FilmTakings, PersonProfile, ReelFilm, ReelPage
 from app.services.box_office import box_office_charts, film_takings
+from app.services.collections import collection, collection_index
 from app.services.movie_serialization import serialize_summary
 from app.services.people import person_profile
 from app.services.reel import reel_page
@@ -20,6 +21,20 @@ def read_person(name: str = Query(..., min_length=1, max_length=200), db: Sessio
     if profile is None:
         raise HTTPException(status_code=404, detail="No films with this person in the library")
     return PersonProfile(**{**profile, "films": [CreditedFilm(**serialize_summary(movie).model_dump(), **credit) for movie, credit in profile["films"]]})
+
+
+@router.get("/collections", response_model=list[CollectionShelf])
+def read_collections(db: Session = Depends(get_db)):
+    return collection_index(db)
+
+
+@router.get("/collections/{kind}", response_model=FilmCollection)
+def read_collection(kind: Literal["theme", "filmed-in", "set-in", "award", "based-on", "country", "language"], name: str = Query(..., min_length=1, max_length=200),
+                    page: int = Query(default=1, ge=1, le=1000), sort: Literal["popular", "newest", "oldest"] = "popular", db: Session = Depends(get_db)):
+    found = collection(db, kind, name, page, sort)
+    if found is None:
+        raise HTTPException(status_code=404, detail="No films in the library share this")
+    return FilmCollection(**{**found, "films": [serialize_summary(movie) for movie in found["films"]]})
 
 
 @router.get("/box-office", response_model=BoxOfficeCharts)

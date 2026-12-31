@@ -78,6 +78,21 @@ class ExploreTests(unittest.TestCase):
         self.assertEqual((small["rank"], small["ranked_films"], small["year_rank"], small["year_films"]), (3, 3, 2, 2))
         self.assertIsNone(self.get(f"/box-office/film/{self.ids['No Figures']}")["rank"])
 
+    def test_collections_gather_films_by_one_detail(self):
+        for number in range(3):
+            self.add(f"Heist {number}", date(1990 + number, 1, 1), {"subjects": ["bank robbery"], "set_in": ["Paris"]}, directors=["Dee Rector"])
+        self.add("Elsewhere", facts={"subjects": ["romance"], "set_in": ["Paris"]})
+        found = self.get("/collections/theme", name="Bank Robbery", sort="newest")
+        self.assertEqual([film["title"] for film in found["films"]], ["Heist 2", "Heist 1", "Heist 0"])
+        self.assertEqual((found["name"], found["film_count"], found["first_year"], found["last_year"]), ("bank robbery", 3, 1990, 1992))
+        self.assertEqual(found["related"], [{"kind": "set-in", "name": "Paris", "film_count": 3}])
+        self.assertEqual(found["directors"], [{"name": "Dee Rector", "film_count": 3}])
+        shelves = {shelf["kind"]: shelf["items"] for shelf in self.get("/collections")}
+        self.assertEqual([(item["name"], item["film_count"]) for item in shelves["set-in"]], [("Paris", 4)])
+        self.assertEqual([item["name"] for item in shelves["theme"]], ["bank robbery"])
+        self.get("/collections/theme", 404, name="nothing like this")
+        self.get("/collections/plot", 422, name="Paris")
+
     def test_reel_shows_each_film_once_in_a_steady_order(self):
         for number in range(20):
             self.add(f"Film {number}")

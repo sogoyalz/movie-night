@@ -56,6 +56,42 @@ class FilmTakings(BaseModel):
     year_films: int = 0
 
 
+class CollectionLink(BaseModel):
+    kind: str
+    name: str
+    film_count: int
+
+
+class DirectorCount(BaseModel):
+    name: str
+    film_count: int
+
+
+class FilmCollection(BaseModel):
+    kind: str
+    name: str
+    film_count: int
+    first_year: int
+    last_year: int
+    page: int
+    total_pages: int
+    films: list[MovieSummary]
+    related: list[CollectionLink]
+    directors: list[DirectorCount]
+
+
+class ShelfItem(BaseModel):
+    name: str
+    film_count: int
+    backdrop_url: str | None = None
+
+
+class CollectionShelf(BaseModel):
+    kind: str
+    total: int
+    items: list[ShelfItem]
+
+
 class ReelFilm(MovieSummary):
     hook: str | None = None
 

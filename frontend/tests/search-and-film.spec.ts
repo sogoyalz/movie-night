@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-const opener = 'Open search — ⌘ K'
+const opener = 'Search films or people — ⌘ K'
 
 test('search forgives a typo, says so, and keeps filters in the address', async ({ page }) => {
   await page.goto('/search?q=fixtrue')

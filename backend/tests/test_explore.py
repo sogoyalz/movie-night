@@ -46,6 +46,13 @@ class ExploreTests(unittest.TestCase):
         self.assertEqual(response.status_code, status, response.text)
         return response.json()
 
+    def test_film_addresses_cover_real_films_only(self):
+        self.add("Real Film")
+        self.add("Demo Film", number=-5)
+        found = self.get("/film-addresses")
+        self.assertEqual([film["slug"] for film in found], ["real-film"])
+        self.assertRegex(found[0]["changed"], r"^\d{4}-\d\d-\d\dT")
+
     def test_person_profile_gathers_every_job(self):
         self.add("First", date(1990, 1, 1), {"cast_roles": [{"name": "Zoë Star", "character": "The Pilot"}], "box_office_usd": 5 * M}, directors=["Dee Rector"])
         self.add("Second", date(2005, 1, 1), {"producers": ["Zoe Star"], "box_office_usd": 7 * M, "composers": ["Sam Sound"]}, directors=["Dee Rector"])

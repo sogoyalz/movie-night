@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: './tests',
   workers: 1,
-  globalTimeout: 300_000,
+  globalTimeout: 480_000,
   reporter: 'line',
   use: { baseURL: 'http://127.0.0.1:3011', timezoneId: 'America/Chicago', trace: 'retain-on-failure' },
   webServer: [

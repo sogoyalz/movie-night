@@ -199,3 +199,6 @@
 /* The chosen poster travels to its place on the film page. */
 ::view-transition-group(.film-morph) { animation-duration:480ms; animation-timing-function:cubic-bezier(.22,1,.36,1); }
 @media (prefers-reduced-motion:reduce) { ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*) { animation:none !important; } }
+
+/* Links inside a sentence must not rely on the pointer to be noticed. */
+.panel p a:not(.cta-button) { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }

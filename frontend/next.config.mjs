@@ -19,10 +19,11 @@ const nextConfig = {
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-      { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
     ];
     if (process.env.NODE_ENV === "production") headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000" });
-    return [{ source: "/:path*", headers }];
+    // Pages get their policy in proxy.ts. Data is never a page, so it may load nothing.
+    return [{ source: "/:path*", headers }, { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" }] }];
   },
 };
 

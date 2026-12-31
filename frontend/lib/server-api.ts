@@ -1,8 +1,9 @@
 import 'server-only'
 
 import { cache } from 'react'
-import type { BoxOfficeCharts, MovieDetail, MovieSummary, PersonProfile } from '@/lib/api'
+import type { BoxOfficeCharts, CollectionShelf, FilmCollection, MovieDetail, MovieSummary, PersonProfile } from '@/lib/api'
 import { FRESH_SECONDS } from '@/lib/catalog-cache'
+import type { CollectionKind } from '@/lib/collections'
 import { fetchHomePagePayload, HOME_WAIT_MS } from '@/lib/home-payload'
 
 const BACKEND_BASE_URL =
@@ -72,4 +73,6 @@ async function read<T>(path: string): Promise<T | null> {
 }
 
 export const getPerson = cache((name: string) => read<PersonProfile>(`people?${new URLSearchParams({ name })}`))
+export const getCollections = () => read<CollectionShelf[]>('collections')
+export const getCollection = cache((kind: CollectionKind, name: string) => read<FilmCollection>(`collections/${kind}?${new URLSearchParams({ name })}`))
 export const getBoxOffice = () => read<BoxOfficeCharts>('box-office')

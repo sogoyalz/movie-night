@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import localFont from 'next/font/local'
+import { connection } from 'next/server'
 import { SiteFooter } from '@/components/shared/SiteFooter'
 
 import { SiteHeader } from '@/components/shared/SiteHeader'
@@ -14,11 +15,13 @@ export const metadata: Metadata = {
   description: 'Discover films, save your watchlist, and choose what to watch together.',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  // Each visit needs its own one-time script value (see proxy.ts), so no page is built ahead of time.
+  await connection()
   return (
     <html lang="en" className={siteFont.variable} data-scroll-behavior="smooth">
       <body>

@@ -95,7 +95,7 @@ function _forwardHeaders(request: NextRequest): Record<string, string> {
   if (contentType) {
     headers['Content-Type'] = contentType
   }
-  for (const key of ['accept', 'authorization', 'cookie', 'x-admin-key', 'x-request-id', 'origin', 'x-csrf-token']) {
+  for (const key of ['accept', 'authorization', 'cookie', 'x-admin-key', 'x-request-id', 'origin', 'x-csrf-token', 'user-agent']) {
     const value = request.headers.get(key)
     if (value) {
       headers[key] = value

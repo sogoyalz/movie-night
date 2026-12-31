@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { CollectionKind } from './collections'
 
 export const api = axios.create({
   baseURL: '',
@@ -360,6 +361,21 @@ export interface PersonProfile {
   box_office_films: number
 }
 
+export interface FilmCollection {
+  kind: CollectionKind
+  name: string
+  film_count: number
+  first_year: number
+  last_year: number
+  page: number
+  total_pages: number
+  films: MovieSummary[]
+  related: { kind: CollectionKind; name: string; film_count: number }[]
+  directors: { name: string; film_count: number }[]
+}
+
+export interface CollectionShelf { kind: CollectionKind; total: number; items: { name: string; film_count: number; backdrop_url: string | null }[] }
+
 export interface EarningFilm { id: number; slug: string; title: string; year: number; poster_url: string | null; genres: string[]; box_office_usd: number | null; budget_usd: number | null; multiple: number | null }
 
 export interface BoxOfficeCharts { film_count: number; top_earners: EarningFilm[]; best_returns: EarningFilm[]; biggest_budgets: EarningFilm[]; yearly_winners: EarningFilm[] }
@@ -376,6 +392,8 @@ export interface MaintenanceJobAck {
 
 export const movieApi = {
   getPerson: async (name: string) => (await api.get<PersonProfile>('/api/people', { params: { name } })).data,
+  getCollections: async () => (await api.get<CollectionShelf[]>('/api/collections')).data,
+  getCollection: async (kind: CollectionKind, params: { name: string; sort: string; page: number }) => (await api.get<FilmCollection>(`/api/collections/${kind}`, { params })).data,
   getBoxOffice: async () => (await api.get<BoxOfficeCharts>('/api/box-office')).data,
   getTakings: async (id: number) => (await api.get<FilmTakings>(`/api/box-office/film/${id}`)).data,
   getReel: async (params: { seed: number; page: number; genre?: string }) => (await api.get<ReelPage>('/api/reel', { params })).data,

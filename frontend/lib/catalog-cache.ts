@@ -12,6 +12,7 @@ const PUBLIC_PATHS = [
   /^analytics\/(dashboard|compare)$/,
   /^analytics\/movie\/\d+(\/history|\/sentiment\/timeline)?$/,
   /^(people|box-office|reel)$/,
+  /^collections(\/[a-z-]+)?$/,
   /^box-office\/film\/\d+$/,
   /^ai\/movie\/\d+$/,
 ]

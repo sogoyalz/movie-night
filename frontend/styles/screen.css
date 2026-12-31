@@ -274,7 +274,7 @@ h3 { font-weight:700; letter-spacing:-.015em; }
 .reel-end { flex-direction:column; align-items:center; justify-content:center; gap:20px; text-align:center; }
 
 /* Doors to places worth wandering */
-.explore-doors { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.explore-doors { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
 .explore-door,.onward { display:flex; flex-direction:column; justify-content:flex-end; gap:8px; min-height:190px; padding:28px 30px; border-radius:22px; background:var(--panel); transition:transform var(--fast); }
 .explore-door:hover,.onward:hover { transform:translateY(-4px); }
 .explore-door strong,.onward strong { font-size:clamp(32px,3.6vw,52px); font-weight:900; letter-spacing:-.04em; line-height:1; }
@@ -376,3 +376,23 @@ h3 { font-weight:700; letter-spacing:-.015em; }
   .chart-film i { animation:bar-grow 700ms var(--ease) backwards; }
 }
 @keyframes bar-grow { from { transform:scaleX(0); } }
+
+/* Awards and collections */
+.award-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:36px clamp(28px,4vw,60px); }
+.award-groups h3 { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin:0 0 10px; font-size:21px; font-weight:900; }
+.award-groups h3 span { flex:none; color:var(--accent); font-size:15px; letter-spacing:0; }
+.award-groups ul,.browser-list { margin:0; padding:0; list-style:none; }
+.award-groups li { border-top:1px solid var(--border); }
+.award-groups li a { display:block; padding:11px 0; }
+.award-groups li a:hover,.record-group dd a:hover { color:var(--accent); }
+.hero-title[data-long] { max-width:20ch; font-size:clamp(38px,5vw,76px); line-height:.98; }
+.collection-grid { margin-top:28px; transition:opacity var(--fast); }
+.collection-grid[aria-busy=true] { opacity:.5; }
+.genre-door small { display:block; margin-top:6px; font-size:15px; }
+.browser-list li { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:16px 0; border-top:1px solid var(--border); }
+.browser-list small { display:block; color:var(--muted); font-size:15px; }
+.account-panel + .account-panel { margin-top:24px; }
+@media (max-width:760px) {
+  .collection-links { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .collection-links a { height:100%; overflow-wrap:anywhere; }
+}

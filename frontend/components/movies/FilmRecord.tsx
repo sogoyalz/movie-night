@@ -3,9 +3,12 @@ import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 import { Reveal } from '@/components/shared/Reveal'
 import type { MovieDetail } from '@/lib/api'
+import { collectionPath, type CollectionKind } from '@/lib/collections'
 import { formatCurrency, formatReleaseDate, formatRuntime } from '@/lib/formatters'
 
 const linked = (names: string[], base: string) => names.map((name, index) => <span key={name}>{index > 0 && ', '}<Link href={`${base}/${encodeURIComponent(name)}`}>{name}</Link></span>)
+
+const gathered = (names: string[], kind: CollectionKind) => names.map((name, index) => <span key={name}>{index > 0 && ', '}<Link href={collectionPath(kind, name)}>{name}</Link></span>)
 
 function Group({ title, rows }: { title: string; rows: [string, ReactNode][] }) {
   const known = rows.filter(([, value]) => Array.isArray(value) ? value.length : value)
@@ -25,13 +28,13 @@ export function FilmRecord({ movie }: { movie: MovieDetail }) {
         ['Music', linked(facts.composers, '/people')], ['Cinematography', linked(facts.cinematographers, '/people')], ['Editing', linked(facts.editors, '/people')],
       ]} />
       <Group title="Production" rows={[
-        ['Studio', linked(movie.studios, '/studios')], ['Country', list(facts.countries)], ['Language', list(facts.languages)],
-        ['Based on', list(facts.based_on)], ['Set in', list(facts.set_in)], ['Filmed in', list(facts.filming_locations)], ['Themes', list(facts.subjects)],
+        ['Studio', linked(movie.studios, '/studios')], ['Country', gathered(facts.countries, 'country')], ['Language', gathered(facts.languages, 'language')],
+        ['Based on', gathered(facts.based_on, 'based-on')], ['Set in', gathered(facts.set_in, 'set-in')], ['Filmed in', gathered(facts.filming_locations, 'filmed-in')], ['Themes', gathered(facts.subjects, 'theme')],
       ]} />
       <Group title="Release" rows={[
         ['Released', formatReleaseDate(movie.release_date)], ['Running time', formatRuntime(movie.runtime)], ['Rated', movie.rated],
         ['Budget', facts.budget_usd && formatCurrency(facts.budget_usd)], ['Box office', facts.box_office_usd ? formatCurrency(facts.box_office_usd) : movie.box_office],
-        ['Awards', facts.awards.length ? list(facts.awards) : movie.awards], ['Streaming', movie.streaming_on.length > 0 && <>{list(movie.streaming_on)} <small>{movie.field_sources.streaming_on === 'generated' ? 'Illustrative. ' : ''}Varies by region. <a href="https://www.justwatch.com/" rel="noreferrer">Check JustWatch</a></small></>],
+        ['Awards', !facts.awards.length && movie.awards], ['Streaming', movie.streaming_on.length > 0 && <>{list(movie.streaming_on)} <small>{movie.field_sources.streaming_on === 'generated' ? 'Illustrative. ' : ''}Varies by region. <a href="https://www.justwatch.com/" rel="noreferrer">Check JustWatch</a></small></>],
       ]} />
     </div>
     <p className="film-links">

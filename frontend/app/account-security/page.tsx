@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { SignedInBrowsers } from './SignedInBrowsers'
 import { accountError, applyAccount, csrfHeaders, useAccount, type AuthState } from '@/lib/account'
 
 export default function AccountSecurity() {
@@ -53,7 +54,7 @@ function SecurityForm({ auth }: { auth: AuthState | null }) {
     {generated && <div role="status"><p>Save this code now. It is shown only here and will disappear when you leave.</p><code style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{generated}</code><p><button className="cta-button secondary-button" onClick={() => setGenerated('')}>I saved it — hide code</button></p></div>}
     {!auth && !done && <p>No saved code? This account cannot be recovered through this form.</p>}
     <p><Link href="/watchlist">{auth ? 'Back to watchlist' : 'Back to sign in'}</Link></p>
-  </section>{auth && <AccountControls auth={auth} />}</main>
+  </section>{auth && <><SignedInBrowsers auth={auth} /><AccountControls auth={auth} /></>}</main>
 }
 
 function AccountControls({ auth }: { auth: AuthState }) {
@@ -74,7 +75,10 @@ function AccountControls({ auth }: { auth: AuthState }) {
         await applyAccount(client, result.data as AuthState)
         setNotice('Password changed. Other sessions were signed out. Generate a new recovery code above.')
       } else if (action === 'delete-account') await applyAccount(client, null)
-      else setNotice(`${result.data.revoked} other sessions signed out.`)
+      else {
+        await client.invalidateQueries({ queryKey: ['browsers'] })
+        setNotice(`${result.data.revoked} other sessions signed out.`)
+      }
     } catch (cause) { setError(accountError(cause)) }
     finally { setBusy(false) }
   }

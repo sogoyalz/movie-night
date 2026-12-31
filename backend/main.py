@@ -25,7 +25,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import movie_nights, accounts, admin, ai, analytics, assistant, movies, ratings, recommendations, search
+from app.api import movie_nights, accounts, admin, ai, analytics, assistant, explore, movies, ratings, recommendations, search
 from app.core.middleware import InMemoryRateLimitMiddleware, RequestContextMiddleware
 from app.core.config import settings
 from app.services.schema_health import assert_schema_ready
@@ -137,6 +137,7 @@ async def add_response_timing(request: Request, call_next):
 app.include_router(movies.router,   prefix=f"{settings.API_V1_PREFIX}/movies",    tags=["movies"])
 app.include_router(analytics.router, prefix=f"{settings.API_V1_PREFIX}/analytics", tags=["analytics"])
 app.include_router(search.router,   prefix=f"{settings.API_V1_PREFIX}/search",    tags=["search"])
+app.include_router(explore.router,  prefix=settings.API_V1_PREFIX,                tags=["explore"])
 app.include_router(ai.router,       prefix=f"{settings.API_V1_PREFIX}/ai",        tags=["ai"])
 if settings.ENABLE_USER_FEATURES and not settings.is_production:
     app.include_router(ratings.router, prefix=f"{settings.API_V1_PREFIX}/ratings", tags=["ratings"])

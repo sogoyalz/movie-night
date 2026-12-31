@@ -25,11 +25,11 @@ def related_films(db: Session, movie: Movie, enrichment: dict, limit: int = 8) -
         found = [{key for key, weight in index.postings.get(word, {}).items() if weight >= WEIGHTS["series"]} for word in words]
         if found:
             connect(set.intersection(*found), 12.0, f"Also {enrichment['franchise']}")
-    for key, weight, wording in (("directors", 6.0, "Directed by {}"), ("cast", 3.5, "With {}"), ("writers", 2.5, "Written by {}")):
+    for key, role, weight, wording in (("directors", "Director", 6.0, "Directed by {}"), ("cast", "Cast", 3.5, "With {}"), ("writers", "Writer", 2.5, "Written by {}")):
         for person in enrichment.get(key, [])[:8]:
             credit = index.credits.get(normalize(person))
             if credit:
-                connect(credit["films"], weight, wording.format(person))
+                connect(credit["by_role"].get(role, ()), weight, wording.format(person))
     genres = [genre for genre in movie.genres or [] if isinstance(genre, str)]
     for genre in genres:
         words = [index.postings.get(word, {}) for word in normalize(genre).split()]

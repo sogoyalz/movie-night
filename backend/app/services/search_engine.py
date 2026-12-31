@@ -105,10 +105,13 @@ class SearchIndex:
             return [item for item in value if isinstance(item, str) and item != "TBD"] if isinstance(value, list) else []
 
         cast, directors, writers = names("cast"), names("directors"), names("writers")
+        # The stored cast is the billed few; the sourced roles name the rest.
+        credited = (("Director", directors), ("Cast", cast + [role["name"] for role in facts["cast_roles"]]), ("Writer", writers),
+                    ("Producer", facts["producers"]), ("Composer", facts["composers"]), ("Cinematographer", facts["cinematographers"]), ("Editor", facts["editors"]))
         year = str(row.release_date.year)
         decade = f"{year[:3]}0s"
         fields = {
-            "title": [row.title], "people": cast + directors + writers + facts["composers"] + facts["cinematographers"],
+            "title": [row.title], "people": [person for _, people in credited for person in people],
             "series": [stored.get("franchise") if isinstance(stored.get("franchise"), str) else ""],
             "genre": [g for g in (row.genres or []) if isinstance(g, str)], "studio": names("studios"), "year": [year, decade, decade[2:]],
             "character": [role["character"] for role in facts["cast_roles"] if role["character"]],
@@ -133,10 +136,11 @@ class SearchIndex:
                 self.postings[word][row.id] = weight
                 frequency[word] += 1
             seen |= words
-        for role, people in (("Director", directors), ("Cast", cast), ("Writer", writers)):
+        for role, people in credited:
             for person in dict.fromkeys(people):
-                credit = self.credits.setdefault(normalize(person), {"name": person, "roles": [], "films": set()})
+                credit = self.credits.setdefault(normalize(person), {"name": person, "roles": [], "films": set(), "by_role": {}})
                 credit["films"].add(row.id)
+                credit["by_role"].setdefault(role, set()).add(row.id)
                 if role not in credit["roles"]:
                     credit["roles"].append(role)
 

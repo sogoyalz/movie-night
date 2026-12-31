@@ -1,0 +1,45 @@
+.pycache/
+__pycache__/
+*.pyc
+movie_analytics.db
+backend/.env
+backend/movie_analytics.db
+frontend/.env.local
+backend/venv
+backend/__pycache__/
+backend/**/*.pyc
+frontend/.next/
+frontend/node_modules/
+frontend/out/
+*.DS_Store
+
+# Generated Next build backups and repair artifacts
+frontend/.next*/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
+*.db.backup*
+
+.env
+
+*.sqlite
+*.sqlite3
+
+# Local verification artifacts
+/docs/screenshots/
+/docs/verification/
+/review-evidence/
+node_modules/
+
+# Local Neon tooling and credentials
+/node_modules/
+/.neon
+/.env.local
+/.env.neon
+
+# Secrets for every deployment mode; keep only explicit example templates.
+**/.env*
+!**/.env*.example
+
+# Private local review; do not publish workstation paths.
+/PROJECT_REVIEW.md

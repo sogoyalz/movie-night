@@ -25,7 +25,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import movie_nights, accounts, admin, ai, analytics, assistant, explore, movies, ratings, recommendations, search
+from app.api import movie_nights, accounts, admin, ai, analytics, assistant, explore, movies, search
 from app.core.middleware import InMemoryRateLimitMiddleware, RequestContextMiddleware
 from app.core.config import settings
 from app.services.schema_health import assert_schema_ready
@@ -139,9 +139,6 @@ app.include_router(analytics.router, prefix=f"{settings.API_V1_PREFIX}/analytics
 app.include_router(search.router,   prefix=f"{settings.API_V1_PREFIX}/search",    tags=["search"])
 app.include_router(explore.router,  prefix=settings.API_V1_PREFIX,                tags=["explore"])
 app.include_router(ai.router,       prefix=f"{settings.API_V1_PREFIX}/ai",        tags=["ai"])
-if settings.ENABLE_USER_FEATURES and not settings.is_production:
-    app.include_router(ratings.router, prefix=f"{settings.API_V1_PREFIX}/ratings", tags=["ratings"])
-    app.include_router(recommendations.router, prefix=f"{settings.API_V1_PREFIX}/recommendations", tags=["recommendations"])
 app.include_router(movie_nights.router, prefix=f"{settings.API_V1_PREFIX}/movie-nights", tags=["movie-nights"])
 app.include_router(accounts.router, prefix=settings.API_V1_PREFIX, tags=["accounts"])
 app.include_router(assistant.router, prefix=f"{settings.API_V1_PREFIX}/assistant", tags=["assistant"])
@@ -189,11 +186,25 @@ def startup_event():
         from app.services.search_engine import warm_index
         threading.Thread(target=warm_index, args=(engine,), daemon=True, name="search-index").start()
 
+    # 4. Send any deletion receipt that could not be stored when the account was deleted
+    if settings.ERASURE_LEDGER_URL:
+        threading.Thread(target=_publish_receipts, daemon=True, name="erasure-receipts").start()
+
     if settings.ENABLE_JOB_WORKER:
         from job_worker import run_worker
         _worker_stop.clear()
         _worker_thread = threading.Thread(target=run_worker, args=(_worker_stop,), daemon=True, name="maintenance-worker")
         _worker_thread.start()
+
+
+def _publish_receipts():
+    from app.db.session import SessionLocal
+    from app.services.erasure_ledger import publish_pending
+    try:
+        with SessionLocal() as db:
+            logger.info("Deletion receipts in the separate ledger: %s", publish_pending(db, everything=True))
+    except Exception as error:  # noqa: BLE001 - the site must still start; the next start or deletion tries again.
+        logger.error("Deletion receipts could not be stored: %s", type(error).__name__)
 
 
 def shutdown_event():

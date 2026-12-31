@@ -2,6 +2,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field, field_validator
 
 
+def libpq_driver(url: str) -> str:
+    """Hosting providers supply libpq URLs; explicitly select the installed driver."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 class Settings(BaseSettings):
     APP_NAME: str = "Movie Night API"
     APP_VERSION: str = "0.2.0"
@@ -13,11 +21,7 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
-        # Hosting providers supply libpq URLs; explicitly select the installed driver.
-        for prefix in ("postgres://", "postgresql://"):
-            if value.startswith(prefix):
-                return "postgresql+psycopg://" + value[len(prefix):]
-        return value
+        return libpq_driver(value)
 
     REDIS_URL: str = "redis://localhost:6379/0"
     # Declares that exactly one API process serves all traffic, so limits may be
@@ -33,7 +37,6 @@ class Settings(BaseSettings):
     CLOUDFLARE_API_TOKEN: str = ""
     HOST_AI_MODEL: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
     HOST_AI_CALLS_PER_DAY: int = Field(120, ge=1, le=10000)
-    USE_LIGHTWEIGHT_SENTIMENT: bool = True
     REDDIT_CLIENT_ID: str = ""
     REDDIT_CLIENT_SECRET: str = ""
 
@@ -46,8 +49,6 @@ class Settings(BaseSettings):
         "127.0.0.1",
     ]
     PROXY_SHARED_SECRET: str = ""
-    ENABLE_USER_FEATURES: bool = False
-    ENABLE_RAG: bool = False
     ENABLE_DOCS: bool = True
     ENABLE_STARTUP_SYNC: bool = True
     ENABLE_JOB_WORKER: bool = True
@@ -62,6 +63,7 @@ class Settings(BaseSettings):
 
     SECRET_KEY: str = "change-me-in-production"
     ADMIN_API_KEY: str = ""
+    ERASURE_LEDGER_URL: str = ""
     ERASURE_LEDGER_PATH: str = ""
     ERASURE_LEDGER_KEY: str = ""
 

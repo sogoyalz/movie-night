@@ -23,8 +23,9 @@ services:
         sync: false
       - key: ERASURE_LEDGER_KEY
         sync: false
-      - key: ERASURE_LEDGER_PATH
-        value: /data/erasures/deletions.jsonl
+      # A separate database, so that restoring the main one cannot undo deletions.
+      - key: ERASURE_LEDGER_URL
+        sync: false
       - key: ENVIRONMENT
         value: production
       - key: AUTO_CREATE_TABLES
@@ -40,10 +41,6 @@ services:
       - key: ENABLE_JOB_WORKER
         value: "false"
       - key: ENABLE_PERIODIC_SYNC
-        value: "false"
-      - key: ENABLE_RAG
-        value: "false"
-      - key: ENABLE_USER_FEATURES
         value: "false"
       # Set to "true" after adding the two Cloudflare values; see docs/AI_HOST.md.
       - key: ENABLE_HOST_AI

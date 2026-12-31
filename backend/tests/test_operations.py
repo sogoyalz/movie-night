@@ -17,7 +17,7 @@ class OperationsTests(unittest.TestCase):
         from contextlib import ExitStack
         values = dict(ENVIRONMENT='production', SECRET_KEY='s'*32, PROXY_SHARED_SECRET='p'*32, ADMIN_API_KEY='a'*32,
                       CORS_ORIGINS=['https://movies.example.com'], TRUSTED_HOSTS=['movies.example.com'],
-                      AUTO_CREATE_TABLES=False, ENABLE_RATE_LIMIT=True, ENABLE_RAG=False, ENABLE_USER_FEATURES=False, REDIS_URL='redis://shared:6379/0', ERASURE_LEDGER_PATH='/receipts/deletions.jsonl',ERASURE_LEDGER_KEY='e'*32)
+                      AUTO_CREATE_TABLES=False, ENABLE_RATE_LIMIT=True, REDIS_URL='redis://shared:6379/0', ERASURE_LEDGER_PATH='/receipts/deletions.jsonl',ERASURE_LEDGER_KEY='e'*32)
         with ExitStack() as stack:
             for key, value in values.items(): stack.enter_context(patch.object(settings, key, value))
             self.assertTrue(all(configuration_checks().values()))

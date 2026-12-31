@@ -3,7 +3,7 @@
 This is a portfolio setup, not the full production topology. [Production candidate](PRODUCTION_CANDIDATE.md) describes that one, with shared Redis limits, durable deletion receipts and recovery. The free setup differs in two ways:
 
 - **Rate limits are kept in memory.** `SINGLE_INSTANCE=true` declares that one API process serves all traffic, so Redis is not needed. Limits reset whenever that process restarts, including after the free service sleeps. Do not enable it with several instances or workers; startup refuses `WEB_CONCURRENCY` above 1. If `REDIS_URL` is set, Redis is used and an outage still blocks sign-in.
-- **Deletion receipts are not durable.** Deleting an account removes it from the database, but the signed receipt file is lost when the free service restarts. If you ever restore an older database copy, accounts deleted since that copy come back and must be deleted again.
+- **Deletion receipts live in a separate database.** The free server has no permanent disk, so each signed receipt is added to a second Neon project through `ERASURE_LEDGER_URL`. Restoring the main database cannot undo it. See [Backups and alerts](BACKUPS_AND_ALERTS.md).
 
 `backend/tests/test_free_hosting.py` starts the API with the settings in `render.free.yaml` and checks browsing, accounts, watchlists and sign-in limits.
 
@@ -22,10 +22,11 @@ Create a Render Blueprint using `render.free.yaml` instead of the paid `render.y
 - `DATABASE_URL`: the direct Neon URL with TLS enabled.
 - `PROXY_SHARED_SECRET`: a randomly generated secret of at least 32 characters, shared only with the frontend server.
 - `ERASURE_LEDGER_KEY`: a different randomly generated secret of at least 32 characters.
+- `ERASURE_LEDGER_URL`: a login to the separate receipts database that may only add rows.
 - `CORS_ORIGINS`: a JSON array containing the exact production frontend HTTPS origin.
 - `TRUSTED_HOSTS`: a JSON array containing the assigned API hostname plus `localhost` and `127.0.0.1` for health checks.
 
-The blueprint generates separate application/admin secrets and disables experimental features. The entrypoint runs Alembic before serving requests. On a new empty database, startup loads the bundled catalog of real films (Wikidata, CC0), as one leased maintenance job. It carries no ratings, forecasts, or streaming availability. Local accounts and private watchlists are not uploaded automatically.
+The blueprint generates separate application and admin secrets. The entrypoint runs Alembic before serving requests. On a new empty database, startup loads the bundled catalog of real films (Wikidata, CC0), as one leased maintenance job. It carries no ratings, forecasts, or streaming availability. Local accounts and private watchlists are not uploaded automatically.
 
 The movie night host reads typed requests with built-in rules by default. To add the optional language model, set `ENABLE_HOST_AI`, `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_API_TOKEN` on the API service; see [AI_HOST.md](AI_HOST.md). Leave `TMDB_API_KEY` empty when it is on.
 

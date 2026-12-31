@@ -7,6 +7,8 @@ export default defineConfig({
   use: { baseURL: 'http://127.0.0.1:3011', timezoneId: 'America/Chicago', trace: 'retain-on-failure' },
   webServer: [
     { command: `${process.env.BACKEND_PYTHON || '../backend/venv/bin/python'} ../backend/tests/serve_e2e.py`, url: 'http://127.0.0.1:8011/health/live', stdout: 'pipe', reuseExistingServer: false },
-    { command: 'npm run dev -- --port 3011', url: 'http://127.0.0.1:3011', env: { PROXY_SHARED_SECRET: 'test-only-browser-proxy-secret', API_BASE_URL: 'http://127.0.0.1:8011', NEXT_TELEMETRY_DISABLED: '1' }, timeout: 120000, stdout: 'pipe', reuseExistingServer: false },
+    {
+      // E2E_BUILD=1 tests the finished build (run "npm run build" first) instead of the development server.
+      command: `npm run ${process.env.E2E_BUILD ? 'start' : 'dev'} -- --port 3011`, url: 'http://127.0.0.1:3011', env: { PROXY_SHARED_SECRET: 'test-only-browser-proxy-secret', API_BASE_URL: 'http://127.0.0.1:8011', NEXT_TELEMETRY_DISABLED: '1' }, timeout: 120000, stdout: 'pipe', reuseExistingServer: false },
   ],
 })

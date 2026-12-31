@@ -1,7 +1,9 @@
 """The free hosting recipe must start and serve people, using its real settings."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -51,7 +53,8 @@ class FreeHostingTests(unittest.TestCase):
         self.assertEqual(service['plan'], 'free')
         # Values the owner enters by hand, or that the host generates.
         supplied = {'DATABASE_URL': f'sqlite:///{self.folder}/free.db', 'CORS_ORIGINS': json.dumps([ORIGIN]),
-                    'TRUSTED_HOSTS': '["api.example.com"]', 'PROXY_SHARED_SECRET': 'p' * 32, 'ERASURE_LEDGER_KEY': 'e' * 32}
+                    'TRUSTED_HOSTS': '["api.example.com"]', 'PROXY_SHARED_SECRET': 'p' * 32, 'ERASURE_LEDGER_KEY': 'e' * 32,
+                    'ERASURE_LEDGER_URL': f'sqlite:///{self.folder}/ledger.db'}
         self.env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG') if key in os.environ}
         # Blank provider keys also stop a developer's own .env from being used.
         self.env.update({key: '' for key in ('TMDB_API_KEY', 'OMDB_API_KEY', 'YOUTUBE_API_KEY')})
@@ -64,8 +67,8 @@ class FreeHostingTests(unittest.TestCase):
             else:
                 self.assertIn(key, supplied, 'The recipe asks for a value this test does not know')
                 self.env[key] = supplied[key]
-        # The container's /data folder does not exist on a developer machine.
-        self.env['ERASURE_LEDGER_PATH'] = f'{self.folder}/deletions.jsonl'
+        with closing(sqlite3.connect(self.folder / 'ledger.db')) as ledger:
+            ledger.execute('CREATE TABLE erasure_receipts (erasure_key TEXT PRIMARY KEY, requested_at TEXT NOT NULL, signature TEXT NOT NULL)')
 
     def run_python(self, *args):
         return subprocess.run([sys.executable, *args], cwd=BACKEND, env=self.env, capture_output=True, text=True, timeout=60)
@@ -92,6 +95,8 @@ class FreeHostingTests(unittest.TestCase):
         second = self.visit()
         self.assertEqual((second['ready'], second['movies']), (200, first['movies']))
         self.assertEqual(second['register'], 409)
+        with closing(sqlite3.connect(self.folder / 'ledger.db')) as ledger:
+            self.assertEqual(ledger.execute('SELECT count(*) FROM erasure_receipts').fetchone()[0], 2)
 
     def test_strict_redis_rule_remains_without_the_setting(self):
         self.migrate()

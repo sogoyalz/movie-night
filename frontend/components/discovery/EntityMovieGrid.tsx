@@ -22,7 +22,7 @@ export function EntityMovieGrid({
   const [page, setPage] = useState(1)
   const catalogQuery = useQuery({
     queryKey: ['entity-grid', title, JSON.stringify(browseParams), page],
-    queryFn: () => movieApi.browseCatalog({ ...browseParams, page, page_size: 48, sort: 'hype' }),
+    queryFn: () => movieApi.listFilms({ ...browseParams, page, page_size: 48, sort: 'hype' }),
   })
 
   const items = catalogQuery.data?.items || []

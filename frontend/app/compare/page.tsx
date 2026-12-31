@@ -27,7 +27,7 @@ function CompareWorkspace() {
 
   const picker = useQuery({
     queryKey: ['compare-catalog', filter, page],
-    queryFn: ({ signal }) => movieApi.browseCatalog({ q: filter.trim() || undefined, sort: 'popularity', page, page_size: 24 }, signal),
+    queryFn: ({ signal }) => movieApi.listFilms({ q: filter.trim() || undefined, sort: 'popularity', page, page_size: 24 }, signal),
     placeholderData: keepPreviousData,
   })
   const chosen = useQueries({

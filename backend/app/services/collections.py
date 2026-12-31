@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.models.movie import Movie
 from app.repositories.movies import demo_expression, list_summary_movies_by_ids
-from app.services.film_facts import film_facts
 from app.services.search_engine import normalize
 
 KINDS = {"theme": "subjects", "filmed-in": "filming_locations", "set-in": "set_in", "award": "awards",
@@ -18,10 +17,14 @@ ORDERS = {"popular": lambda row: (-(row.tmdb_popularity or 0), row.id), "newest"
 PAGE_SIZE, SHELF, MIN_FILMS, NEIGHBOURS = 48, 12, 3, 8
 
 
+def _listed(kind: str):
+    # Only the list itself: a film's stored facts also hold its whole plot.
+    return Movie.provider_metadata[("film_facts", KINDS[kind])].as_json().label(KINDS[kind])
+
+
 def _rows(db: Session, *kinds: str):
-    facts = Movie.provider_metadata
     return db.execute(select(Movie.id, Movie.release_date, Movie.tmdb_popularity, Movie.backdrop_url,
-        *(facts[("film_facts", KINDS[kind])].as_json().label(KINDS[kind]) for kind in kinds)).where(~demo_expression())).all()
+        *(_listed(kind) for kind in kinds)).where(~demo_expression())).all()
 
 
 def _names(row, kind: str) -> list[str]:
@@ -52,12 +55,13 @@ def collection(db: Session, kind: str, name: str, page: int = 1, order: str = "p
 def _neighbours(db: Session, ids: list[int], kind: str, key: str) -> dict:
     """What else these films share, so every collection leads to another."""
     related, directors = Counter(), Counter()
-    for row in db.execute(select(Movie.provider_metadata, Movie.enrichment_data).where(Movie.id.in_(ids))):
-        facts = film_facts(row.provider_metadata)
-        # Countries and languages are shared by nearly everything, so they say little.
-        for other in ("theme", "set-in", "filmed-in", "award"):
-            related.update((other, value) for value in dict.fromkeys(facts[KINDS[other]]) if (other, normalize(value)) != (kind, key))
-        directors.update({name for name in (row.enrichment_data or {}).get("directors") or [] if isinstance(name, str)})
+    # Countries and languages are shared by nearly everything, so they say little.
+    others = ("theme", "set-in", "filmed-in", "award")
+    rows = db.execute(select(*(_listed(other) for other in others), Movie.enrichment_data["directors"].as_json().label("directors")).where(Movie.id.in_(ids)))
+    for row in rows:
+        for other in others:
+            related.update({(other, value) for value in _names(row, other) if (other, normalize(value)) != (kind, key)})
+        directors.update({name for name in row.directors if isinstance(name, str)} if isinstance(row.directors, list) else ())
     by_kind: dict[str, int] = defaultdict(int)
     chosen = []
     for (other, value), count in sorted(related.items(), key=lambda item: (-item[1], item[0])):

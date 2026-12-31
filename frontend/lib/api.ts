@@ -398,6 +398,9 @@ export const movieApi = {
   getTakings: async (id: number) => (await api.get<FilmTakings>(`/api/box-office/film/${id}`)).data,
   getReel: async (params: { seed: number; page: number; genre?: string }) => (await api.get<ReelPage>('/api/reel', { params })).data,
   getCatalog: async (limit = 50) => (await api.get<MovieSummary[]>('/api/movies', { params: { limit } })).data,
+  /** A page of films without the library's filter menus, which are larger than the films themselves. */
+  listFilms: async (params: Record<string, string | number | undefined>, signal?: AbortSignal) =>
+    (await api.get<PaginatedMovieResponse>('/api/movies/browse', { params: { ...params, facets: 'false' }, signal })).data,
   browseCatalog: async (params: Record<string, string | number | undefined>, signal?: AbortSignal) =>
     (await api.get<PaginatedMovieResponse>('/api/movies/browse', { params, signal })).data,
   getTrending: async (limit = 6) =>

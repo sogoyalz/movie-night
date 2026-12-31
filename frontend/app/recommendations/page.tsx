@@ -48,7 +48,7 @@ function MovieAssistant({ auth }: { auth: AuthState | null }) {
     const log = conversationEnd.current?.parentElement
     log?.scrollTo({ top: log.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }, [messages, busy])
-  const spotlight = useQuery({ queryKey: ['match-spotlight'], queryFn: async () => (await movieApi.browseCatalog({ status: 'released', sort: 'popularity', page_size: 5 })).items, staleTime: 300000 })
+  const spotlight = useQuery({ queryKey: ['match-spotlight'], queryFn: async () => (await movieApi.listFilms({ status: 'released', sort: 'popularity', page_size: 5 })).items, staleTime: 300000 })
   const profile = useQuery({
     queryKey: ['movie-feedback', auth?.user.id], enabled: Boolean(auth),
     queryFn: async () => (await api.get<{ items: Feedback[] }>('/api/assistant/feedback')).data,

@@ -24,7 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.movie import Movie
-from app.repositories.movies import is_demo_row
+from app.repositories.movies import catalog_version, is_demo_row
 from app.services.catalog_enrichment import CATALOG_ENRICHMENTS
 from app.services.film_facts import film_facts
 
@@ -306,10 +306,6 @@ _INDEXES: WeakKeyDictionary = WeakKeyDictionary()
 _LOCK = Lock()
 
 
-def _catalog_version(db: Session) -> tuple:
-    return tuple(db.execute(select(func.count(Movie.id), func.max(Movie.id), func.max(Movie.updated_at))).one())
-
-
 def _build(db: Session, version: tuple) -> _Cached:
     started = monotonic()
     index = SearchIndex(db.execute(select(Movie.id, Movie.tmdb_id, Movie.slug, Movie.title, Movie.overview, Movie.genres,
@@ -341,12 +337,12 @@ def get_index(db: Session) -> SearchIndex:
         with _LOCK:
             cached = _INDEXES.get(engine)
             if cached is None:
-                cached = _INDEXES[engine] = _build(db, _catalog_version(db))
+                cached = _INDEXES[engine] = _build(db, catalog_version(db))
         return cached.index
     now = monotonic()
     if cached.rebuilding or now < cached.rebuild_after or now - cached.checked < RECHECK_SECONDS:
         return cached.index
-    version = _catalog_version(db)
+    version = catalog_version(db)
     with _LOCK:
         cached.checked = now
         start = version != cached.version and not cached.rebuilding and _INDEXES.get(engine) is cached

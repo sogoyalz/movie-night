@@ -33,6 +33,7 @@ class CatalogBrowseFilters:
     sort: str = "hype"
     page: int = 1
     page_size: int = 24
+    facets: bool = True  # most pages show no filter menus
     ranked_ids: list[int] | None = None  # search results, best first; replaces the literal text match
 
 
@@ -211,6 +212,8 @@ def _build_facets(items: list[dict]) -> dict[str, list]:
 
 
 def clear_browse_cache() -> None:
+    from app.services.catalog_sql import _FACETS
+    _FACETS.clear()
     if _BROWSE_CACHE is not None:
         _BROWSE_CACHE.clear()
 

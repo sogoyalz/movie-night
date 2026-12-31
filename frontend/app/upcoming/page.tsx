@@ -15,7 +15,7 @@ export default function UpcomingPage() {
   const upcomingQuery = useQuery({
     queryKey: ['upcoming-movies', 'browse', page],
     queryFn: () =>
-      movieApi.browseCatalog({
+      movieApi.listFilms({
         status: 'future',
         sort: 'release_asc',
         page,

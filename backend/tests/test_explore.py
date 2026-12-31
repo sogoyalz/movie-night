@@ -93,6 +93,14 @@ class ExploreTests(unittest.TestCase):
         self.get("/collections/theme", 404, name="nothing like this")
         self.get("/collections/plot", 422, name="Paris")
 
+    def test_filter_menus_can_be_left_out_and_follow_changes(self):
+        self.add("First", studios=["Lantern"])
+        self.assertEqual(self.get("/movies/browse")["facets"]["studios"], ["Lantern"])
+        self.assertEqual(self.get("/movies/browse", facets=False)["facets"]["studios"], [])
+        self.add("Second", studios=["Umbrella"])
+        reply = self.get("/movies/browse", studio="Umbrella")
+        self.assertEqual((reply["total"], reply["facets"]["studios"]), (1, ["Lantern", "Umbrella"]))
+
     def test_reel_shows_each_film_once_in_a_steady_order(self):
         for number in range(20):
             self.add(f"Film {number}")

@@ -31,6 +31,11 @@ def latest_analytics(movie: Movie) -> MovieAnalytics | None:
     return next(iter(movie.latest_snapshots), None)
 
 
+def catalog_version(db: Session) -> tuple:
+    """Changes whenever a film is added, removed or edited."""
+    return tuple(db.execute(select(func.count(Movie.id), func.max(Movie.id), func.max(Movie.updated_at))).one())
+
+
 def list_summary_movies(db: Session, limit: int | None = None) -> list[Movie]:
     statement = select(Movie).options(summary_analytics_option()).order_by(Movie.title.asc(), Movie.id.asc())
     if limit is not None:

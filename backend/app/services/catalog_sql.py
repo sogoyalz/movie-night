@@ -8,16 +8,21 @@ from __future__ import annotations
 import json
 from datetime import date
 from math import ceil
+from time import monotonic
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import Float, Numeric, String, case, cast, exists, false, func, literal, select, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.models.movie import Movie, MovieAnalytics
-from app.repositories.movies import demo_expression, list_summary_movies_by_ids, summary_analytics_option
+from app.repositories.movies import catalog_version, demo_expression, list_summary_movies_by_ids, summary_analytics_option
 from app.services.catalog_enrichment import CATALOG_ENRICHMENTS
 
 
+# Scripts can change a film without touching its timestamp, so no copy is kept for long.
+FACET_SECONDS = 600
+_FACETS: WeakKeyDictionary = WeakKeyDictionary()
 PLAIN_SORTS = {"release", "release_asc", "title", "none"}
 
 
@@ -155,7 +160,18 @@ def browse_sql(db: Session, filters):
             .offset(start).limit(filters.page_size)
             .options(summary_analytics_option())))
 
-    # Facets describe the complete catalog, independent of active filters.
+    facets = _facets(db, fields, franchise, status, year, postgres) if filters.facets else {}
+    return CatalogBrowseResult(movies, total, page, filters.page_size, total_pages, facets)
+
+
+def _facets(db: Session, fields, franchise, status, year, postgres) -> dict[str, list]:
+    """The filter menus. They describe the whole catalog whatever is being filtered, so one copy serves until a film changes."""
+    engine = db.get_bind()
+    engine = getattr(engine, "engine", engine)
+    version = (date.today(), *catalog_version(db))
+    kept = _FACETS.get(engine)
+    if kept and kept[0] == version and kept[1] > monotonic():
+        return kept[2]
     facets = {}
     for key, expression in (("genres", Movie.genres), ("studios", fields["studios"]),
                             ("directors", fields["directors"]), ("streaming", fields["streaming_on"])):
@@ -166,4 +182,5 @@ def browse_sql(db: Session, filters):
     facets["franchises"] = list(db.scalars(select(franchise).select_from(Movie).where(franchise.is_not(None), franchise != "").distinct().order_by(franchise)))
     facets["statuses"] = list(db.scalars(select(status).select_from(Movie).distinct().order_by(status)))
     facets["years"] = [int(value) for value in db.scalars(select(year).select_from(Movie).distinct().order_by(year.desc()))]
-    return CatalogBrowseResult(movies, total, page, filters.page_size, total_pages, facets)
+    _FACETS[engine] = (version, monotonic() + FACET_SECONDS, facets)
+    return facets

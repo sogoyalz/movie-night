@@ -198,6 +198,7 @@ def browse_movie_catalog(
     sort: str = Query(default="hype"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=24, ge=1, le=48),
+    facets: bool = Query(default=True),
     db: Session = Depends(get_db),
 ):
     """Paginated, filterable movie catalog browser."""
@@ -218,6 +219,7 @@ def browse_movie_catalog(
             sort=sort,
             page=page,
             page_size=page_size,
+            facets=facets,
         ),
     )
     items = _serialize_many(result.movies, _serialize_summary_fast)

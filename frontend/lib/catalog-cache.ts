@@ -18,7 +18,7 @@ const PUBLIC_PATHS = [
 ]
 
 // Free text has endless variations, so searches are kept at the edge but not in the longer-lived store.
-const STORED_PARAMS = new Set(['status', 'genre', 'studio', 'director', 'franchise', 'year', 'sort', 'page', 'page_size', 'limit', 'name', 'seed'])
+const STORED_PARAMS = new Set(['status', 'genre', 'studio', 'director', 'franchise', 'year', 'sort', 'page', 'page_size', 'limit', 'name', 'seed', 'facets'])
 
 export const isPublicCatalog = (path: string) => PUBLIC_PATHS.some(pattern => pattern.test(path))
 

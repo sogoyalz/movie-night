@@ -28,7 +28,7 @@ export const getMovie = cache(async (slug: string): Promise<MovieDetail | null> 
 export async function getAcclaimedFilms(): Promise<MovieSummary[]> {
   const pages = await Promise.all([1, 2].map(async page => {
     try {
-      const response = await fetch(`${BACKEND_BASE_URL}/api/movies/browse?sort=rating&page_size=48&page=${page}`, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(HOME_WAIT_MS) })
+      const response = await fetch(`${BACKEND_BASE_URL}/api/movies/browse?facets=false&sort=rating&page_size=48&page=${page}`, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(HOME_WAIT_MS) })
       return response.ok ? (await response.json()).items as MovieSummary[] : []
     } catch {
       return []
@@ -43,7 +43,7 @@ export async function getLatestFilms(): Promise<MovieSummary[]> {
   const since = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10)
   try {
     const pages = await Promise.all([1, 2, 3].map(async page => {
-      const response = await fetch(`${BACKEND_BASE_URL}/api/movies/browse?status=released&sort=popularity&page_size=48&page=${page}`, { next: { revalidate: 600 }, signal: AbortSignal.timeout(HOME_WAIT_MS) })
+      const response = await fetch(`${BACKEND_BASE_URL}/api/movies/browse?facets=false&status=released&sort=popularity&page_size=48&page=${page}`, { next: { revalidate: 600 }, signal: AbortSignal.timeout(HOME_WAIT_MS) })
       return response.ok ? (await response.json()).items as MovieSummary[] : []
     }))
     return pages.flat().filter(film => film.backdrop_url && film.release_date >= since && parseInt(film.rotten_tomatoes ?? '', 10) >= 60)
@@ -55,7 +55,7 @@ export async function getLatestFilms(): Promise<MovieSummary[]> {
 /** The film that leads a filtered list, such as a genre or a director. */
 export async function getFirstFilm(filters: Record<string, string>): Promise<MovieSummary | undefined> {
   try {
-    const response = await fetch(`${BACKEND_BASE_URL}/api/movies/browse?${new URLSearchParams({ ...filters, sort: 'rating', page_size: '6' })}`, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(HOME_WAIT_MS) })
+    const response = await fetch(`${BACKEND_BASE_URL}/api/movies/browse?${new URLSearchParams({ ...filters, sort: 'rating', page_size: '6', facets: 'false' })}`, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(HOME_WAIT_MS) })
     const films: MovieSummary[] = response.ok ? (await response.json()).items : []
     return films.find(film => film.backdrop_url) ?? films[0]
   } catch {

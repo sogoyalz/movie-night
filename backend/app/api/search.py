@@ -1,0 +1,161 @@
+from collections import defaultdict
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.schemas.discovery import (
+    AutocompleteSuggestion,
+    DashboardBucket,
+    DiscoveryDashboardResponse,
+    DiscoveryMovieSummary,
+)
+from app.schemas.movie import CatalogFacets, InstantSearchResponse, SearchResponse
+from app.db.session import get_db
+from app.models.movie import Movie
+from app.services.movie_data import derive_canonical_status
+from app.repositories import movies as movie_repository
+from app.services.catalog_browser import CatalogBrowseFilters, browse_catalog
+from app.services.catalog_enrichment import get_enrichment
+from app.services.search_engine import search_catalog
+from app.services.movie_serialization import serialize_summary as _serialize_summary_fast
+
+router = APIRouter()
+
+
+def _latest_analytics(movie: Movie):
+    return movie_repository.latest_analytics(movie)
+
+
+@router.get("", response_model=SearchResponse)
+def search_movies(
+    q: str = Query(..., min_length=1, max_length=200),
+    status: str | None = Query(default=None),
+    genre: str | None = Query(default=None),
+    franchise: str | None = Query(default=None),
+    studio: str | None = Query(default=None),
+    director: str | None = Query(default=None),
+    year: int | None = Query(default=None),
+    min_rating: float | None = Query(default=None, ge=0, le=10),
+    min_hype: float | None = Query(default=None, ge=0, le=100),
+    min_popularity: float | None = Query(default=None, ge=0),
+    sort: str = Query(default="relevance"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=24, ge=1, le=48),
+    db: Session = Depends(get_db),
+):
+    """Ranked search over titles, people, characters, series, genres, years and story."""
+    outcome = search_catalog(db, q)
+    result = browse_catalog(
+        db,
+        CatalogBrowseFilters(
+            ranked_ids=[hit.movie_id for hit in outcome.hits],
+            status=status if status and status != "all" else None,
+            genre=genre if genre and genre != "all" else None,
+            franchise=franchise if franchise and franchise != "all" else None,
+            studio=studio if studio and studio != "all" else None,
+            director=director if director and director != "all" else None,
+            year=year,
+            min_rating=min_rating,
+            min_hype=min_hype,
+            min_popularity=min_popularity,
+            sort=sort,
+            page=page,
+            page_size=page_size,
+        ),
+    )
+    return SearchResponse(
+        corrected_query=outcome.corrected_query,
+        partial=outcome.partial,
+        people=outcome.people,
+        items=[_serialize_summary_fast(movie) for movie in result.movies],
+        total=result.total,
+        page=result.page,
+        page_size=result.page_size,
+        total_pages=result.total_pages,
+        facets=CatalogFacets(**result.facets),
+    )
+
+
+@router.get("/instant", response_model=InstantSearchResponse)
+def instant_search(q: str = Query(..., min_length=1, max_length=200), limit: int = Query(default=6, ge=1, le=10), db: Session = Depends(get_db)):
+    """As-you-type results: the best few films and people, without filters."""
+    outcome = search_catalog(db, q)
+    order = [hit.movie_id for hit in outcome.hits[:limit]]
+    films = {movie.id: movie for movie in movie_repository.list_summary_movies_by_ids(db, order)}
+    return InstantSearchResponse(
+        items=[_serialize_summary_fast(films[movie_id]) for movie_id in order if movie_id in films],
+        total=len(outcome.hits), corrected_query=outcome.corrected_query, people=outcome.people,
+    )
+
+
+@router.get("/suggest", response_model=list[AutocompleteSuggestion])
+def suggest_movies(q: str = Query(..., min_length=1), limit: int = Query(default=6, ge=1, le=10), db: Session = Depends(get_db)):
+    query = q.strip().lower()
+    matches = movie_repository.search_movies(db, query, limit=limit)
+    return [
+        AutocompleteSuggestion(
+            id=movie.id,
+            slug=movie.slug,
+            title=movie.title,
+            status=derive_canonical_status(movie),
+            release_date=movie.release_date,
+        )
+        for movie in matches
+    ]
+
+
+@router.get("/dashboard", response_model=DiscoveryDashboardResponse)
+def discovery_dashboard(db: Session = Depends(get_db)):
+    movies = movie_repository.list_summary_movies(db)
+    movies = [movie for movie in movies if not movie_repository.is_demo_row(movie.tmdb_id, movie.provider_metadata)] or movies
+    summaries: list[DiscoveryMovieSummary] = []
+    genre_buckets: dict[str, list[float]] = defaultdict(list)
+    franchise_buckets: dict[str, list[float]] = defaultdict(list)
+
+    for movie in movies:
+        analytics = _latest_analytics(movie)
+        if analytics is None:
+            continue
+
+        enrichment = get_enrichment(movie)
+        summary = _serialize_summary_fast(movie)
+        summaries.append(summary)
+        for genre in movie.genres:
+            genre_buckets[genre].append(analytics.hype_score)
+        if enrichment["franchise"]:
+            franchise_buckets[enrichment["franchise"]].append(analytics.hype_score)
+
+    trending_by_genre = _serialize_buckets(genre_buckets)
+    trending_by_franchise = _serialize_buckets(franchise_buckets)
+    editorial_collections = {
+        "most_hyped_upcoming_sci_fi": [
+            movie for movie in sorted(
+                [summary for summary in summaries if summary.status != "released" and "Science Fiction" in summary.genres],
+                key=lambda item: item.hype_score,
+                reverse=True,
+            )[:4]
+        ],
+        "biggest_trailer_reach": [
+            movie for movie in sorted(summaries, key=lambda item: item.buzz_score, reverse=True)[:4]
+        ],
+    }
+    return DiscoveryDashboardResponse(
+        trending_by_genre=trending_by_genre,
+        trending_by_franchise=trending_by_franchise,
+        editorial_collections=editorial_collections,
+    )
+
+
+def _serialize_buckets(buckets: dict[str, list[float]]) -> list[DashboardBucket]:
+    return [
+        DashboardBucket(
+            label=label,
+            movie_count=len(scores),
+            average_hype_score=round(sum(scores) / len(scores), 2),
+        )
+        for label, scores in sorted(
+            buckets.items(),
+            key=lambda item: (sum(item[1]) / len(item[1]), len(item[1])),
+            reverse=True,
+        )[:6]
+    ]

@@ -13,8 +13,8 @@ parser.add_argument('--base-url', default='http://127.0.0.1:3020')
 parser.add_argument('--requests', type=int, default=60)
 parser.add_argument('--concurrency', type=int, default=5)
 args = parser.parse_args()
-if not 1 <= args.concurrency <= 20 or not 10 <= args.requests <= 200:
-    parser.error('Use 1–20 workers and 10–200 requests')
+if not 1 <= args.concurrency <= 50 or not 10 <= args.requests <= 500:
+    parser.error('Use 1–50 workers and 10–500 requests')
 paths = ['/api/movies/browse?page_size=24', '/api/search?q=Star&page_size=24', '/api/movies/browse?genre=Drama&page_size=24']
 
 def fetch(index):

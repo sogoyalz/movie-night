@@ -16,7 +16,7 @@ export default function PrivacyPage() {
     <p>The website runs on Vercel, the server on Render and the database on Neon, all in their cloud services. Like any host, they handle your internet address to deliver pages. We also use it to limit repeated requests.</p>
     <p>Some pictures load straight from TMDB, Wikimedia and Unsplash, and trailers play from YouTube, so those services see your internet address too. If AI reading is on for Group Night, only the message you type to the host goes to Cloudflare.</p>
     <h2>Seeing and removing your data</h2>
-    <p>In <Link href="/account-security">Account security</Link> you can download your data or delete your account. Deleting removes your watchlist, preferences and any rooms you host straight away. Database backups may hold an earlier copy for a limited time.</p>
+    <p>In <Link href="/account-security">Account security</Link> you can download your data or delete your account. Deleting removes your watchlist, preferences and any rooms you host straight away. Private backups, kept on GitHub, may hold an earlier copy for up to 30 days. If one is ever restored, deleted accounts are removed from it again.</p>
     <h2>Questions</h2>
     <p>Ask on the <a href="https://github.com/sogoyalz/movie-night/issues" rel="noreferrer">project’s public page</a>, but do not post personal details there. Report a security or privacy problem <a href="https://github.com/sogoyalz/movie-night/security/advisories/new" rel="noreferrer">privately here</a>.</p>
     <p>Last updated 31 December 2026.</p>

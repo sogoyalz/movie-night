@@ -9,10 +9,8 @@ Requests queue for one of the pooled database connections before they occupy a w
 | Surface | Decision |
 |---|---|
 | Catalog rules, private rooms, accounts, stored public insights | Supported; covered by core regressions |
-| Legacy `RatingWidget` and ratings/recommendation API | Retain as experimental compatibility code; no active UI caller; API unavailable in production |
-| `semantic_search`, RAG retrieval and embedding/training utilities | Retain as experiments, dependencies isolated; `ENABLE_RAG` must remain false in the default production profile |
 | Revenue model artifacts | Research/demo material; not a validated public revenue forecast |
 | Wikipedia/Wikidata context | Inactive on public reads; Wikidata requires canonical stored identity plus a matching IMDb claim |
 | Historical milestone reports and earlier operations screenshots | Historical evidence, not current deployment proof |
 
-No stored tables or user data were removed to prune experimental scope. The public README and current production guide describe the release candidate. Source files that remain large or the layered CSS cascade are maintainability follow-ups; they do not substitute for the release gates in the production guide. No new state-management or vector infrastructure was introduced.
+The old session ratings, their recommendations and the embedding experiments were removed. Their one table, `user_ratings`, is empty and stays until a later migration. The public README and current production guide describe the release candidate. Source files that remain large or the layered CSS cascade are maintainability follow-ups; they do not substitute for the release gates in the production guide. No new state-management or vector infrastructure was introduced.

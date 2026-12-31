@@ -12,7 +12,6 @@ if parsed.hostname not in {'localhost', '127.0.0.1'} or parsed.path != '/nightte
     raise SystemExit('Use an explicit local disposable nighttest database')
 os.environ.update(DATABASE_URL=url, ENABLE_JOB_WORKER='false', ENABLE_PERIODIC_SYNC='false',
                   ENABLE_STARTUP_SYNC='false', AUTO_CREATE_TABLES='false', ENABLE_RATE_LIMIT='false',
-                  ENABLE_RAG='false', ENABLE_USER_FEATURES='false',
                   ENVIRONMENT='development', TRUSTED_HOSTS='["localhost"]',
                   CORS_ORIGINS='["http://localhost:3000"]', REDIS_URL='', TMDB_API_KEY='',
                   OMDB_API_KEY='', YOUTUBE_API_KEY='')

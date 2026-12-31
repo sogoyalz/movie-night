@@ -71,12 +71,8 @@ def analyze_sentiment(reviews: list[dict]) -> list[dict]:
     if not reviews:
         return []
 
-    if settings.USE_LIGHTWEIGHT_SENTIMENT:
-        analyzer = _vader_analyzer()
-        return [_score_with_vader(analyzer, review) for review in reviews]
-
-    pipeline = _transformer_pipeline()
-    return [_score_with_transformer(pipeline, review) for review in reviews]
+    analyzer = _vader_analyzer()
+    return [_score_with_vader(analyzer, review) for review in reviews]
 
 
 def build_sentiment_timeline(reviews: list[dict]) -> dict:
@@ -216,13 +212,6 @@ def _vader_analyzer():
     return SentimentIntensityAnalyzer()
 
 
-@lru_cache(maxsize=1)
-def _transformer_pipeline():
-    from transformers import pipeline
-
-    return pipeline("sentiment-analysis", model="cardiffnlp/twitter-roberta-base-sentiment")
-
-
 def _score_with_vader(analyzer, review: dict) -> dict:
     text = _truncate_for_model(review["content"])
     scores = analyzer.polarity_scores(text)
@@ -240,25 +229,6 @@ def _score_with_vader(analyzer, review: dict) -> dict:
         "sentiment_score": round(compound, 4),
         "sentiment_label": label,
         "confidence": round(float(confidence), 4),
-    }
-
-
-def _score_with_transformer(sentiment_pipeline, review: dict) -> dict:
-    text = _truncate_for_model(review["content"])
-    result = sentiment_pipeline(text, truncation=True, max_length=512)[0]
-    label_map = {"LABEL_2": "positive", "LABEL_1": "neutral", "LABEL_0": "negative"}
-    sentiment_label = label_map.get(result["label"], "neutral")
-    signed_score = float(result["score"])
-    if sentiment_label == "negative":
-        signed_score *= -1
-    elif sentiment_label == "neutral":
-        signed_score = 0.0
-    return {
-        **review,
-        "content": text,
-        "sentiment_score": round(max(-1.0, min(1.0, signed_score)), 4),
-        "sentiment_label": sentiment_label,
-        "confidence": round(float(result["score"]), 4),
     }
 
 

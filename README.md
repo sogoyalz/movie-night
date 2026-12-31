@@ -62,7 +62,7 @@ Browser tests start their own servers on ports 8011 and 3011 with a temporary da
 - [Search and film details](docs/SEARCH_AND_FILM_DETAILS.md)
 - [Movie Match](docs/MOVIE_MATCH.md)
 - [Group Night rooms](docs/MOVIE_NIGHT.md) and [the host](docs/AI_HOST.md)
-- [Free hosting](docs/FREE_HOSTING.md)
+- [Free hosting](docs/FREE_HOSTING.md), [backups and alerts](docs/BACKUPS_AND_ALERTS.md)
 - [Full production setup](docs/PRODUCTION_CANDIDATE.md) and [operations](docs/OPERATIONS.md)
 
 ## Credits

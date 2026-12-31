@@ -21,8 +21,7 @@ def configuration_checks():
         'rate_limiting_enabled': settings.ENABLE_RATE_LIMIT,
         'shared_auth_limits_configured': bool(settings.REDIS_URL.strip()) or settings.SINGLE_INSTANCE,
         'single_process': not settings.SINGLE_INSTANCE or os.getenv('WEB_CONCURRENCY', '1').strip() in {'', '1'},
-        'erasure_ledger_configured': bool(settings.ERASURE_LEDGER_PATH) and len(settings.ERASURE_LEDGER_KEY) >= 32,
-        'experimental_features_off': not settings.ENABLE_RAG and not settings.ENABLE_USER_FEATURES,
+        'erasure_ledger_configured': bool(settings.ERASURE_LEDGER_URL or settings.ERASURE_LEDGER_PATH) and len(settings.ERASURE_LEDGER_KEY) >= 32,
         'maintenance_is_queued': not settings.ENABLE_STARTUP_SYNC or settings.STARTUP_SYNC_ASYNC or settings.SINGLE_INSTANCE,
         'host_ai_configuration': not settings.ENABLE_HOST_AI or (settings.host_ai_configured and not settings.tmdb_api_configured),
     }

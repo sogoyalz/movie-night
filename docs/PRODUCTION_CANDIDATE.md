@@ -10,7 +10,7 @@ The supplied topology uses SQLite on one persistent host. PostgreSQL has migrati
 
 ## Configuration and launch
 
-Create the ignored root `.env` with `PUBLIC_HOST` (hostname only), `PUBLIC_ORIGIN` (its HTTPS origin), and separate random values of at least 32 characters for `SECRET_KEY`, `ADMIN_API_KEY`, `PROXY_SHARED_SECRET`, and `ERASURE_LEDGER_KEY`. Generate values with a password manager or `openssl rand -hex 32`. Configure optional provider credentials in the ignored `backend/.env`; the core never needs AI or experimental dependencies. Keep `ENABLE_RAG`, `ENABLE_USER_FEATURES` and `ENABLE_ASSISTANT_AI` disabled for the default release.
+Create the ignored root `.env` with `PUBLIC_HOST` (hostname only), `PUBLIC_ORIGIN` (its HTTPS origin), and separate random values of at least 32 characters for `SECRET_KEY`, `ADMIN_API_KEY`, `PROXY_SHARED_SECRET`, and `ERASURE_LEDGER_KEY`. Generate values with a password manager or `openssl rand -hex 32`. Configure optional provider credentials in the ignored `backend/.env`; the core never needs AI dependencies. Keep `ENABLE_HOST_AI` disabled for the default release.
 
 Configure offsite storage and external alerts using the existing root environment template and [operations guide](OPERATIONS.md). Keep the erasure signing key and a current copy of the deletion ledger independently of the database backups and server. A database snapshot alone cannot guarantee that deleted accounts stay deleted after disaster recovery. A second volume on the same server is not an offsite copy.
 

@@ -1,0 +1,55 @@
+# Free API + external persistent PostgreSQL. Frontend deploys separately on Vercel Hobby.
+services:
+  - type: web
+    name: movie-night-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health/ready
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: PROXY_SHARED_SECRET
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_API_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUSTED_HOSTS
+        sync: false
+      - key: ERASURE_LEDGER_KEY
+        sync: false
+      - key: ERASURE_LEDGER_PATH
+        value: /data/erasures/deletions.jsonl
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTO_CREATE_TABLES
+        value: "false"
+      - key: ENABLE_DOCS
+        value: "false"
+      - key: ENABLE_RATE_LIMIT
+        value: "true"
+      - key: ENABLE_STARTUP_SYNC
+        value: "true"
+      - key: STARTUP_SYNC_ASYNC
+        value: "false"
+      - key: ENABLE_JOB_WORKER
+        value: "false"
+      - key: ENABLE_PERIODIC_SYNC
+        value: "false"
+      - key: ENABLE_RAG
+        value: "false"
+      - key: ENABLE_USER_FEATURES
+        value: "false"
+      # Set to "true" after adding the two Cloudflare values; see docs/AI_HOST.md.
+      - key: ENABLE_HOST_AI
+        value: "false"
+      # One free process and no Redis: rate limits are kept in memory.
+      - key: REDIS_URL
+        value: ""
+      - key: SINGLE_INSTANCE
+        value: "true"

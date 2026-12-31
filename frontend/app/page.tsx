@@ -11,15 +11,15 @@ import { Reveal } from '@/components/shared/Reveal'
 import { EmptyState } from '@/components/shared/QueryState'
 import { genreLight } from '@/lib/film-light'
 import { chooseSpotlight } from '@/lib/film-tint'
-import { getAcclaimedFilms, getHomePagePayload } from '@/lib/server-api'
+import { getAcclaimedFilms, getHomePagePayload, getLatestFilms } from '@/lib/server-api'
 
 export const dynamic = 'force-dynamic'
 const doorGenres = ['Science Fiction', 'Romance', 'Animation', 'Thriller', 'Comedy', 'Horror', 'Adventure', 'Crime']
 const exampleVotes = ['All 4 said yes', '3 of 4', '1 of 4']
 
 export default async function Home() {
-  const [homepage, acclaimed] = await Promise.all([getHomePagePayload(), getAcclaimedFilms()])
-  const spotlight = homepage ? await chooseSpotlight(acclaimed.length ? acclaimed : homepage.trending) : undefined
+  const [homepage, acclaimed, latest] = await Promise.all([getHomePagePayload(), getAcclaimedFilms(), getLatestFilms()])
+  const spotlight = homepage ? await chooseSpotlight(latest.length >= 6 ? latest : acclaimed.length ? acclaimed : homepage.trending) : undefined
   // One lonely title does not make a release calendar.
   const hasUpcoming = (homepage?.upcoming.length ?? 0) > 1
   const featured = new Set(spotlight?.map(entry => entry.film.id))

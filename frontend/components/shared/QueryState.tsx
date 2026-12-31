@@ -1,5 +1,7 @@
 'use client'
 
+import { SlowNote } from './SlowNote'
+
 export function LoadingState({
   title = 'Loading',
   description = 'Fetching the latest data for this section.',
@@ -11,6 +13,7 @@ export function LoadingState({
     <div className="panel empty-state" role="status"><div className="loading-shapes" aria-hidden="true"><i/><i/><i/></div>
       <h3>{title}</h3>
       <p className="subtle">{description}</p>
+      <SlowNote />
     </div>
   )
 }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { unstable_cache } from 'next/cache'
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
+import { CATALOG_HEADERS, FRESH_SECONDS, isPublicCatalog, isStorable } from '@/lib/catalog-cache'
 import { readRequestBody, UploadError } from '@/lib/proxy-body'
 
 const BACKEND_BASE_URL =
@@ -21,9 +23,13 @@ async function proxy(request: NextRequest, params: { path: string[] }) {
   const peer = peerHeader ? request.headers.get(peerHeader) || '' : ''
   const secret = process.env.PROXY_SHARED_SECRET
   const signedPeer = secret && isIP(peer) ? `${peer}.${createHmac('sha256', secret).update(`peer:${peer}`).digest('hex')}` : null
+  const addressing = { ...(identity ? { 'x-movie-client': identity } : {}), ...(signedPeer ? { 'x-movie-peer': signedPeer } : {}) }
+  if (request.method === 'GET' && !request.headers.has('authorization') && isPublicCatalog(params.path.join('/'))) {
+    return catalog(url, addressing, isStorable(params.path.join('/'), request.nextUrl.searchParams))
+  }
   const init: RequestInit = {
     method: request.method,
-    headers: { ..._forwardHeaders(request), ...(identity ? { 'x-movie-client': identity } : {}), ...(signedPeer ? { 'x-movie-peer': signedPeer } : {}) },
+    headers: { ..._forwardHeaders(request), ...addressing },
   }
 
   init.cache = 'no-store'
@@ -56,6 +62,30 @@ async function proxy(request: NextRequest, params: { path: string[] }) {
       { detail: 'Backend API is unavailable' },
       { status: 502 },
     )
+  }
+}
+
+class CatalogError extends Error {
+  constructor(readonly status: number, readonly body: string, readonly retryAfter: string | null) { super(`Film library answered ${status}`) }
+}
+
+/** Film-library answers are the same for everyone: no cookies go in, none come out, and only successes are kept. */
+async function catalog(url: string, addressing: Record<string, string>, storable: boolean) {
+  const load = async () => {
+    const response = await fetch(url, { headers: { accept: 'application/json', ...addressing }, cache: 'no-store', signal: AbortSignal.timeout(30_000) })
+    const body = await response.text()
+    if (response.status !== 200) throw new CatalogError(response.status, body, response.headers.get('retry-after'))
+    return body
+  }
+  try {
+    // A development server should always show the current database.
+    const stored = storable && process.env.NODE_ENV === 'production'
+    const body = await (stored ? unstable_cache(load, ['catalog', url], { revalidate: FRESH_SECONDS })() : load())
+    return new NextResponse(body, { headers: { 'Content-Type': 'application/json', ...CATALOG_HEADERS } })
+  } catch (error) {
+    const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' }
+    if (error instanceof CatalogError) return new NextResponse(error.body, { status: error.status, headers: { ...headers, ...(error.retryAfter ? { 'Retry-After': error.retryAfter } : {}) } })
+    return NextResponse.json({ detail: 'Backend API is unavailable' }, { status: 502, headers })
   }
 }
 

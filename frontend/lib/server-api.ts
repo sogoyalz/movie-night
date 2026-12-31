@@ -2,6 +2,7 @@ import 'server-only'
 
 import { cache } from 'react'
 import type { MovieDetail, MovieSummary } from '@/lib/api'
+import { FRESH_SECONDS } from '@/lib/catalog-cache'
 import { fetchHomePagePayload, HOME_WAIT_MS } from '@/lib/home-payload'
 
 const BACKEND_BASE_URL =
@@ -11,10 +12,11 @@ const BACKEND_BASE_URL =
 
 export const getHomePagePayload = () => fetchHomePagePayload(BACKEND_BASE_URL)
 
-/** Null when the film is missing or the API is asleep; the browser then takes over. */
+/** Kept between visits, so a film seen before opens while the API is asleep.
+ *  Null when the film is missing or was never fetched; the browser then takes over. */
 export const getMovie = cache(async (slug: string): Promise<MovieDetail | null> => {
   try {
-    const response = await fetch(`${BACKEND_BASE_URL}/api/movies/slug/${encodeURIComponent(slug)}`, { cache: 'no-store', signal: AbortSignal.timeout(HOME_WAIT_MS) })
+    const response = await fetch(`${BACKEND_BASE_URL}/api/movies/slug/${encodeURIComponent(slug)}`, { next: { revalidate: FRESH_SECONDS }, signal: AbortSignal.timeout(HOME_WAIT_MS) })
     return response.ok ? await response.json() : null
   } catch {
     return null

@@ -60,6 +60,10 @@ class PublicReadAuditTests(unittest.TestCase):
         self.assertEqual(len(history.json()['points']), 101)
 
     def test_discovery_never_hydrates_historical_snapshots(self):
+        for movie in self.db.query(Movie):
+            movie.poster_url, movie.provider_metadata = 'https://image.tmdb.org/t/p/w780/a.jpg', {'film_facts': {'box_office_usd': 5}}
+        self.db.commit()
+        self.db.expunge_all()
         loaded = []
         def observed(row, _context): loaded.append(row.snapshot_label)
         event.listen(MovieAnalytics, 'load', observed)

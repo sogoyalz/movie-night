@@ -42,7 +42,7 @@ export default function UpcomingPage() {
       <div className="section-header">
         <div>
           <h2>Upcoming and Announced</h2>
-          <p>{upcomingQuery.data?.total || 0} titles currently listed.</p>
+          <p>{upcomingQuery.data ? `${upcomingQuery.data.total} ${upcomingQuery.data.total === 1 ? 'film' : 'films'} on the way.` : ''}</p>
         </div>
       </div>
       {upcomingQuery.isLoading ? <MovieGridSkeleton title="Loading upcoming slate" /> : null}

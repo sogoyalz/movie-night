@@ -35,7 +35,7 @@ with Session(engine) as db:
         movie.analytics_snapshots.append(analytics)
         db.add(movie)
     for i in range(10):
-        db.add(Movie(tmdb_id=2000+i, slug=f"chat-{i}", title=f"Chat Movie {i:02}", release_date=date(2020, 1, 1), status="released", genres=["Science Fiction"] + (["Horror"] if i == 2 else []), tmdb_popularity=100-i, overview="An offline recommendation sample.", provider_metadata={"runtime": "100 min", "original_language": "en", **({"film_facts": {"summary": "An example introduction.", "plot": "It was the projectionist.", "article_url": "https://en.wikipedia.org/wiki/Example",
+        db.add(Movie(tmdb_id=2000+i, slug=f"chat-{i}", title=f"Chat Movie {i:02}", release_date=date(2020, 1, 1), status="released", genres=["Science Fiction"] + (["Horror"] if i == 2 else []), tmdb_popularity=100-i, overview="An offline recommendation sample.", provider_metadata={"runtime": "100 min", "original_language": "en", **({"film_facts": {"summary": "An example introduction.", "plot": "It was the projectionist.", "article_url": "https://en.wikipedia.org/wiki/Example", "budget_usd": 40_000_000,
             "cast_roles": [{"name": "Ada Actor", "character": "Captain Test"}]}} if i == 0 else {})}))
     db.commit()
 def fixture_db():

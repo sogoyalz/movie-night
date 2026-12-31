@@ -17,7 +17,6 @@ class AutocompleteSuggestion(BaseModel):
 class DashboardBucket(BaseModel):
     label: str
     movie_count: int
-    average_hype_score: float
 
 
 class DiscoveryDashboardResponse(BaseModel):

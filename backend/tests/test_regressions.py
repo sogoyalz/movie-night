@@ -177,6 +177,24 @@ class PublicContractTests(unittest.TestCase):
                 self.assertIsInstance(movie.field_sources,dict)
                 self.assertIsInstance(movie.warnings,list)
 
+    def test_discovery_is_built_from_known_facts_not_hype(self):
+        def film(number, title, year, rating, popularity, **facts):
+            self.db.add(Movie(tmdb_id=700+number,slug=f'known-{number}',title=title,release_date=date(year,1,1),status='released',genres=['Heist'],
+                poster_url='https://image.tmdb.org/t/p/w780/a.jpg',tmdb_popularity=popularity,enrichment_data={'franchise':'The Crew'} if number<2 else {},
+                provider_metadata={'rotten_tomatoes':rating,'film_facts':facts}))
+        film(0,'Big Earner',2001,'50%',90,box_office_usd=900_000_000)
+        film(1,'Prize Winner',2002,'91%',80,awards=['Best Picture'],box_office_usd=5)
+        film(2,'Quiet Classic',2003,'99%',1)
+        film(3,'Panned',2004,None,95)
+        self.db.add(Movie(tmdb_id=-9,slug='made-up',title='Made Up',release_date=date(2001,1,1),status='released',genres=['Invented'],tmdb_popularity=999,provider_metadata={'catalog_source':'demo'}))
+        self.db.commit()
+        body = self.client.get('/api/search/dashboard').json()
+        shelves = {name:[movie['title'] for movie in movies] for name,movies in body['editorial_collections'].items()}
+        self.assertEqual(shelves,{'award_winners':['Prize Winner'],'box_office_giants':['Big Earner'],'hidden_gems':['Quiet Classic']})
+        self.assertIn({'label':'Heist','movie_count':4},body['trending_by_genre'])
+        self.assertNotIn('Invented',[bucket['label'] for bucket in body['trending_by_genre']])
+        self.assertEqual(body['trending_by_franchise'],[{'label':'The Crew','movie_count':2}])
+
     def test_public_detail_analytics_and_compare_never_fetch_live_metadata(self):
         from app.services import omdb
         other = Movie(tmdb_id=43,slug='other-example',title='Other Example',release_date=date(2020,1,1),

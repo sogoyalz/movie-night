@@ -1,29 +1,20 @@
-from collections import defaultdict
-
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.schemas.discovery import (
     AutocompleteSuggestion,
-    DashboardBucket,
     DiscoveryDashboardResponse,
-    DiscoveryMovieSummary,
 )
 from app.schemas.movie import CatalogFacets, InstantSearchResponse, SearchResponse
 from app.db.session import get_db
-from app.models.movie import Movie
 from app.services.movie_data import derive_canonical_status
 from app.repositories import movies as movie_repository
 from app.services.catalog_browser import CatalogBrowseFilters, browse_catalog
-from app.services.catalog_enrichment import get_enrichment
+from app.services.discovery import build_discovery
 from app.services.search_engine import search_catalog
 from app.services.movie_serialization import serialize_summary as _serialize_summary_fast
 
 router = APIRouter()
-
-
-def _latest_analytics(movie: Movie):
-    return movie_repository.latest_analytics(movie)
 
 
 @router.get("", response_model=SearchResponse)
@@ -105,57 +96,11 @@ def suggest_movies(q: str = Query(..., min_length=1), limit: int = Query(default
 
 
 @router.get("/dashboard", response_model=DiscoveryDashboardResponse)
-def discovery_dashboard(db: Session = Depends(get_db)):
-    movies = movie_repository.list_summary_movies(db)
-    movies = [movie for movie in movies if not movie_repository.is_demo_row(movie.tmdb_id, movie.provider_metadata)] or movies
-    summaries: list[DiscoveryMovieSummary] = []
-    genre_buckets: dict[str, list[float]] = defaultdict(list)
-    franchise_buckets: dict[str, list[float]] = defaultdict(list)
-
-    for movie in movies:
-        analytics = _latest_analytics(movie)
-        if analytics is None:
-            continue
-
-        enrichment = get_enrichment(movie)
-        summary = _serialize_summary_fast(movie)
-        summaries.append(summary)
-        for genre in movie.genres:
-            genre_buckets[genre].append(analytics.hype_score)
-        if enrichment["franchise"]:
-            franchise_buckets[enrichment["franchise"]].append(analytics.hype_score)
-
-    trending_by_genre = _serialize_buckets(genre_buckets)
-    trending_by_franchise = _serialize_buckets(franchise_buckets)
-    editorial_collections = {
-        "most_hyped_upcoming_sci_fi": [
-            movie for movie in sorted(
-                [summary for summary in summaries if summary.status != "released" and "Science Fiction" in summary.genres],
-                key=lambda item: item.hype_score,
-                reverse=True,
-            )[:4]
-        ],
-        "biggest_trailer_reach": [
-            movie for movie in sorted(summaries, key=lambda item: item.buzz_score, reverse=True)[:4]
-        ],
-    }
+def discovery_dashboard(response: Response, db: Session = Depends(get_db)):
+    found = build_discovery(db)
+    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
     return DiscoveryDashboardResponse(
-        trending_by_genre=trending_by_genre,
-        trending_by_franchise=trending_by_franchise,
-        editorial_collections=editorial_collections,
+        trending_by_genre=found["genres"],
+        trending_by_franchise=found["series"],
+        editorial_collections={name: [_serialize_summary_fast(movie) for movie in films] for name, films in found["shelves"].items()},
     )
-
-
-def _serialize_buckets(buckets: dict[str, list[float]]) -> list[DashboardBucket]:
-    return [
-        DashboardBucket(
-            label=label,
-            movie_count=len(scores),
-            average_hype_score=round(sum(scores) / len(scores), 2),
-        )
-        for label, scores in sorted(
-            buckets.items(),
-            key=lambda item: (sum(item[1]) / len(item[1]), len(item[1])),
-            reverse=True,
-        )[:6]
-    ]

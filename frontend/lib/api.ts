@@ -218,41 +218,6 @@ export interface SentimentTimelineResponse {
   negative_pct: number
 }
 
-export interface ComparisonItem {
-  movie_id: number
-  slug: string
-  title: string
-  release_date: string
-  status: string
-  buzz_score: number
-  hype_score: number
-  youtube_views: number
-  social_mentions: number
-  google_trends_score: number
-  sentiment_score: number
-  predicted_opening_weekend_usd: number
-  predicted_domestic_total_usd: number
-  forecast_is_public: boolean
-  forecast_status: string
-  forecast_note: string
-  engagement_metrics_are_estimated: boolean
-  engagement_metrics_note: string
-  data_quality: string
-  field_sources: Record<string, string>
-  last_verified_at: string | null
-  warnings: string[]
-  tmdb_popularity: number
-  imdb_rating: string | null
-  rotten_tomatoes: string | null
-  runtime: string | null
-  box_office: string | null
-  franchise: string | null
-  streaming_on: string[]
-  audience_sentiment: number | null
-  prediction_confidence: number | null
-  key_themes: string[]
-}
-
 export interface MovieAIOverview {
   sentiment: {
     movie_id: number
@@ -352,11 +317,6 @@ export interface MovieAIOverview {
   }[]
 }
 
-export interface ComparisonResponse {
-  compared_at: string
-  items: ComparisonItem[]
-}
-
 export interface DashboardResponse {
   updated_at: string
   trending: MovieSummary[]
@@ -379,7 +339,6 @@ export interface AutocompleteSuggestion {
 export interface DashboardBucket {
   label: string
   movie_count: number
-  average_hype_score: number
 }
 
 export interface DiscoveryDashboardResponse {
@@ -419,12 +378,6 @@ export const movieApi = {
     (await api.get<InstantSearchResponse>('/api/search/instant', { params: { q, limit: 6 }, signal })).data,
   searchSuggestions: async (query: string) =>
     (await api.get<AutocompleteSuggestion[]>('/api/search/suggest', { params: { q: query } })).data,
-  compareMovies: async (movieIds: number[]) =>
-    (
-      await api.get<ComparisonResponse>('/api/analytics/compare', {
-        params: { movie_ids: movieIds.join(',') },
-      })
-    ).data,
   refreshAnalytics: async () =>
     (await api.post<MaintenanceJobAck>('/api/analytics/refresh')).data,
   refreshMovieAnalytics: async (id: number) =>

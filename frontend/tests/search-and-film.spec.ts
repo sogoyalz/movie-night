@@ -78,3 +78,33 @@ test('search and film pages fit a narrow phone', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
 })
+
+test('a film with a round budget reads the same on the server and in the browser', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('/movies/chat-0')
+  await expect(page.getByText('$40M', { exact: true })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('films without audience data can be compared', async ({ page }) => {
+  await page.goto('/compare')
+  await expect(page.getByText('Pick at least two films')).toBeVisible()
+  const picker = page.locator('.compare-picker')
+  const first = picker.getByRole('button', { name: 'Chat Movie 00', exact: true }), second = picker.getByRole('button', { name: 'Chat Movie 01', exact: true })
+  await expect(second).toBeVisible()
+  await page.evaluate(() => { for (const name of ['Chat Movie 00', 'Chat Movie 01']) [...document.querySelectorAll<HTMLButtonElement>('.compare-picker button')].find(button => button.textContent === name)?.click() })
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  const table = page.getByRole('region', { name: 'Film comparison' })
+  await expect(table.getByRole('columnheader', { name: /Chat Movie 01/ })).toBeVisible()
+  await expect(table.getByRole('row', { name: /Running time/ })).toContainText('1h 40m')
+  await expect(table.getByRole('row', { name: /Budget/ })).toContainText('$40M')
+  await expect(table).not.toContainText('IMDb')
+})
+
+test('discover always offers genres to open', async ({ page }) => {
+  await page.goto('/discover')
+  await expect(page.getByRole('heading', { name: 'There’s a world for that.' })).toBeVisible()
+  await page.getByRole('link', { name: /^Drama/ }).click()
+  await expect(page).toHaveURL(/genres\/Drama/)
+})

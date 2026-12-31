@@ -10,7 +10,7 @@ test('home to upcoming preserves query shapes and supports later pages', async (
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
   await page.getByRole('link', { name: 'Upcoming', exact: true }).first().click()
-  await expect(page.getByText('60 titles currently listed.')).toBeVisible()
+  await expect(page.getByText('60 films on the way.')).toBeVisible()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByText('Page 2 of 2')).toBeVisible()
   expect(errors).toEqual([])

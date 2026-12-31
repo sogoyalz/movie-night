@@ -1,0 +1,300 @@
+"""Ranked catalog search with typo tolerance and natural phrases.
+
+The index is a small in-process structure built from stored catalog rows and
+rebuilt when the catalog changes. Every word in a query must match somewhere:
+title, people, characters, series, studio, genre, year, language or story. Words
+are never turned into hard filters, so "1917" finds both the film called 1917
+and films from that year, with the title first.
+"""
+from __future__ import annotations
+
+import math
+import re
+import unicodedata
+from bisect import bisect_left
+from collections import defaultdict
+from dataclasses import dataclass, field
+from threading import Lock
+from time import monotonic
+from weakref import WeakKeyDictionary
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models.movie import Movie
+from app.repositories.movies import is_demo_row
+from app.services.catalog_enrichment import CATALOG_ENRICHMENTS
+from app.services.film_facts import film_facts
+
+MAX_QUERY_LENGTH, MAX_WORDS, RECHECK_SECONDS = 200, 12, 5
+WEIGHTS = {"title": 10.0, "people": 7.0, "series": 7.0, "genre": 6.0, "character": 5.0, "studio": 4.0,
+           "year": 5.0, "place": 3.0, "subject": 3.0, "story": 1.4}
+STOPWORDS = frozenset("a an and the of in on at to for with by from about is film films movie movies starring directed featuring set like best good some".split())
+# Everyday words for the catalog's own genre names.
+GENRE_WORDS = {
+    "scifi": "Science Fiction", "sci-fi": "Science Fiction", "funny": "Comedy", "comedies": "Comedy", "humor": "Comedy",
+    "scary": "Horror", "spooky": "Horror", "romantic": "Romance", "love": "Romance", "animated": "Animation", "anime": "Animation",
+    "cartoon": "Animation", "cartoons": "Animation", "kids": "Family", "thrillers": "Thriller", "suspense": "Thriller", "dramas": "Drama",
+    "westerns": "Western", "documentaries": "Documentary", "musical": "Music", "musicals": "Music", "historical": "History",
+    "heist": "Crime", "gangster": "Crime", "mysteries": "Mystery", "whodunit": "Mystery", "magical": "Fantasy", "superhero": "Action",
+}
+_JOINED = ((re.compile(r"\bsci[\s-]?fi\b"), "scifi"), (re.compile(r"\brom[\s-]?com\b"), "romantic funny"))
+
+
+def normalize(text: str) -> str:
+    """Case, accent and punctuation insensitive text: Amélie -> amelie."""
+    plain = unicodedata.normalize("NFKD", text.casefold().replace("ß", "ss").replace("ø", "o").replace("ł", "l"))
+    plain = "".join(char for char in plain if not unicodedata.combining(char))
+    return " ".join(re.sub(r"[^\w]+", " ", re.sub(r"['’]", "", plain.casefold())).replace("_", " ").split())
+
+
+@dataclass
+class SearchHit:
+    movie_id: int
+    score: float
+
+
+@dataclass
+class SearchOutcome:
+    hits: list[SearchHit] = field(default_factory=list)
+    corrected_query: str | None = None
+    people: list[dict] = field(default_factory=list)
+    partial: bool = False
+
+
+class SearchIndex:
+    def __init__(self, rows):
+        self.postings: dict[str, dict[int, float]] = defaultdict(dict)
+        self.titles, self.popularity = {}, {}
+        self.demo: set[int] = set()  # illustrative entries, listed after sourced films
+        self.credits: dict[str, dict] = {}
+        self.names: set[str] = set()  # words worth correcting a typo towards
+        frequency: dict[str, int] = defaultdict(int)
+        for row in rows:
+            self._add(row, frequency)
+        self.size = max(1, len(self.titles))
+        self.words = sorted(self.postings)
+        self.frequency = frequency
+        self.by_shape: dict[int, list[str]] = defaultdict(list)
+        for word in self.names:
+            self.by_shape[len(word)].append(word)
+
+    def _add(self, row, frequency):
+        demo = {} if (row.tmdb_id or 0) > 0 else CATALOG_ENRICHMENTS.get(row.slug, {})
+        stored = row.enrichment_data if isinstance(row.enrichment_data, dict) and row.enrichment_data else demo
+        facts = film_facts(row.provider_metadata)
+
+        def names(key):
+            value = stored.get(key)
+            return [item for item in value if isinstance(item, str) and item != "TBD"] if isinstance(value, list) else []
+
+        cast, directors, writers = names("cast"), names("directors"), names("writers")
+        year = str(row.release_date.year)
+        decade = f"{year[:3]}0s"
+        fields = {
+            "title": [row.title], "people": cast + directors + writers + facts["composers"] + facts["cinematographers"],
+            "series": [stored.get("franchise") if isinstance(stored.get("franchise"), str) else ""],
+            "genre": [g for g in (row.genres or []) if isinstance(g, str)], "studio": names("studios"), "year": [year, decade, decade[2:]],
+            "character": [role["character"] for role in facts["cast_roles"] if role["character"]],
+            "place": facts["set_in"] + facts["countries"] + facts["languages"], "subject": facts["subjects"] + facts["based_on"] + facts["awards"],
+            "story": [row.overview or "", facts["summary"] or "", facts["plot"] or ""],
+        }
+        if "Science Fiction" in fields["genre"]:
+            fields["genre"].append("scifi")
+        self.titles[row.id] = normalize(row.title)
+        self.popularity[row.id] = max(0.0, row.tmdb_popularity or 0.0)
+        if is_demo_row(row.tmdb_id, row.provider_metadata):
+            self.demo.add(row.id)
+        seen = set()
+        for name, values in fields.items():
+            weight = WEIGHTS[name]
+            words = set(normalize(" ".join(values)).split())
+            if name in {"title", "series", "character"}:
+                words |= {joined for value in values for joined in _joined_pairs(value)}
+            if name in {"title", "people", "series", "character"}:
+                self.names.update(word for word in words if len(word) > 3 and not word.isdigit())
+            for word in words:
+                self.postings[word][row.id] = max(weight, self.postings[word].get(row.id, 0.0))
+            seen |= words
+        for word in seen:
+            frequency[word] += 1
+        for role, people in (("Director", directors), ("Cast", cast), ("Writer", writers)):
+            for person in dict.fromkeys(people):
+                credit = self.credits.setdefault(normalize(person), {"name": person, "roles": [], "films": set()})
+                credit["films"].add(row.id)
+                if role not in credit["roles"]:
+                    credit["roles"].append(role)
+
+    def _prefix(self, prefix, limit=400):
+        start = bisect_left(self.words, prefix)
+        for word in self.words[start:start + limit]:
+            if not word.startswith(prefix):
+                return
+            yield word
+
+    def _rarity(self, word):
+        return 0.55 + 0.45 * math.log1p(self.size / max(1, self.frequency.get(word, 1))) / math.log1p(self.size)
+
+    def _matches(self, word):
+        """Films matching one query word: exact, then word starts, then its genre meaning."""
+        scores: dict[int, float] = {}
+
+        def add(term, factor):
+            rarity = self._rarity(term) * factor
+            for movie_id, weight in self.postings.get(term, {}).items():
+                scores[movie_id] = max(scores.get(movie_id, 0.0), weight * rarity)
+
+        add(word, 1.0)
+        # "ghosts" should also find "ghost" and the reverse.
+        for variant in ({word[:-1], word[:-2] if word.endswith("es") else ""} if word.endswith("s") else {word + "s"}):
+            if len(variant) > 2:
+                add(variant, 0.9)
+        if len(word) > 1 and not word.isdigit():
+            for term in self._prefix(word):
+                if term != word:
+                    add(term, 0.75 * len(word) / len(term) + 0.1)
+        if word in GENRE_WORDS:
+            concept = normalize(GENRE_WORDS[word]).split()
+            sets = [self.postings.get(term, {}) for term in concept]
+            for movie_id in set.intersection(*(set(items) for items in sets)) if sets else ():
+                if all(items[movie_id] >= WEIGHTS["genre"] for items in sets):
+                    scores[movie_id] = max(scores.get(movie_id, 0.0), WEIGHTS["genre"])
+        return scores
+
+    def _correct(self, word, phrase):
+        """The closest title or person word, preferring one that completes a known title or name."""
+        if len(word) < 4 or word.isdigit():
+            return None
+        allowed = 1 if len(word) < 7 else 2
+        close = []
+        for length in range(len(word) - allowed, len(word) + allowed + 1):
+            for candidate in self.by_shape.get(length, ()):
+                distance = _edits(word, candidate, allowed)
+                if distance <= allowed:
+                    close.append((distance, candidate[0] != word[0], -self.frequency.get(candidate, 0), candidate))
+        close.sort()
+        if " " in phrase:
+            for *_, candidate in close[:12]:
+                corrected = re.sub(rf"\b{re.escape(word)}\b", candidate, phrase)
+                if corrected in self.credits or any(corrected in title for title in self.titles.values()):
+                    return candidate
+        return close[0][-1] if close else None
+
+    def search(self, query: str) -> SearchOutcome:
+        text = query[:MAX_QUERY_LENGTH].casefold()
+        for pattern, replacement in _JOINED:
+            text = pattern.sub(replacement, text)
+        phrase = normalize(text)
+        words = list(dict.fromkeys(phrase.split()))[:MAX_WORDS]
+        meaningful = [word for word in words if word not in STOPWORDS] or words
+        if not meaningful:
+            return SearchOutcome()
+
+        corrections, matches = {}, []
+        for word in meaningful:
+            found = self._matches(word)
+            if not found:
+                corrected = self._correct(word, phrase)
+                if corrected:
+                    corrections[word] = corrected
+                    found = {movie_id: score * 0.8 for movie_id, score in self._matches(corrected).items()}
+            matches.append(found)
+        phrase = " ".join(corrections.get(word, word) for word in phrase.split())
+
+        required = set.intersection(*(set(found) for found in matches))
+        partial = False
+        # Longer descriptions may contain a word the catalog has never seen.
+        if not required and len(meaningful) > 2:
+            counts = defaultdict(int)
+            for found in matches:
+                for movie_id in found:
+                    counts[movie_id] += 1
+            needed = max(2, math.ceil(len(meaningful) * 0.6))
+            required = {movie_id for movie_id, count in counts.items() if count >= needed}
+            partial = bool(required)
+
+        sourced_titles = {self.titles[movie_id] for movie_id in required if movie_id not in self.demo}
+        hits = []
+        for movie_id in required:
+            if movie_id in self.demo and self.titles[movie_id] in sourced_titles:
+                continue  # the real film is already in these results
+            score = sum(found.get(movie_id, 0.0) for found in matches)
+            title = self.titles[movie_id]
+            if title.replace(" ", "") == phrase.replace(" ", ""):
+                score += 60
+            elif title.startswith(phrase + " ") or title.removeprefix("the ") == phrase:
+                score += 28
+            elif f" {phrase} " in f" {title} ":
+                score += 16
+            elif title.startswith(phrase):
+                score += 14
+            if movie_id in self.demo:
+                score -= 12
+            score += 1.1 * math.log1p(self.popularity[movie_id])
+            hits.append(SearchHit(movie_id, round(score, 4)))
+        hits.sort(key=lambda hit: (-hit.score, self.titles[hit.movie_id], hit.movie_id))
+        return SearchOutcome(hits, phrase if corrections and hits else None, self._people(phrase), partial)
+
+    def _people(self, phrase, limit=4):
+        words = [word for word in phrase.split() if word not in STOPWORDS]
+        if not words or len(" ".join(words)) < 3:
+            return []
+        found = []
+        for name, credit in self.credits.items():
+            parts = name.split()
+            if all(any(part.startswith(word) for part in parts) for word in words):
+                exact = name == " ".join(words)
+                found.append(((not exact, not all(word in parts for word in words), -len(credit["films"]), name), credit))
+        return [{"name": credit["name"], "roles": credit["roles"], "film_count": len(credit["films"])}
+                for _, credit in sorted(found, key=lambda item: item[0])[:limit]]
+
+
+def _joined_pairs(text: str) -> set[str]:
+    """People type "spiderman" and "starwars"; index neighbouring words as one too."""
+    words = normalize(text).split()
+    return {a + b for a, b in zip(words, words[1:]) if a not in STOPWORDS and b not in STOPWORDS and len(a) > 2 and len(b) > 2}
+
+
+def _edits(left: str, right: str, limit: int) -> int:
+    """Edit distance counting swapped neighbours as one mistake; stops past the limit."""
+    before, previous = None, list(range(len(right) + 1))
+    for i, a in enumerate(left, 1):
+        current = [i]
+        for j, b in enumerate(right, 1):
+            cost = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a != b))
+            if before and j > 1 and a == right[j - 2] and left[i - 2] == b:
+                cost = min(cost, before[j - 2] + 1)
+            current.append(cost)
+        if min(current) > limit:
+            return limit + 1
+        before, previous = previous, current
+    return previous[-1]
+
+
+_INDEXES: WeakKeyDictionary = WeakKeyDictionary()
+_LOCK = Lock()
+
+
+def get_index(db: Session) -> SearchIndex:
+    """Reuse the index until stored films change; checked at most every few seconds."""
+    engine = db.get_bind()
+    engine = getattr(engine, "engine", engine)
+    cached = _INDEXES.get(engine)
+    if cached and monotonic() - cached[1] < RECHECK_SECONDS:
+        return cached[2]
+    with _LOCK:
+        cached = _INDEXES.get(engine)
+        if cached and monotonic() - cached[1] < RECHECK_SECONDS:
+            return cached[2]
+        version = tuple(db.execute(select(func.count(Movie.id), func.max(Movie.id), func.max(Movie.updated_at))).one())
+        if cached and cached[0] == version:
+            index = cached[2]
+        else:
+            index = SearchIndex(db.execute(select(Movie.id, Movie.tmdb_id, Movie.slug, Movie.title, Movie.overview, Movie.genres,
+                Movie.release_date, Movie.tmdb_popularity, Movie.enrichment_data, Movie.provider_metadata)))
+        _INDEXES[engine] = (version, monotonic(), index)
+        return index
+
+
+def search_catalog(db: Session, query: str) -> SearchOutcome:
+    return get_index(db).search(query)

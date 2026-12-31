@@ -99,13 +99,50 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(body["people"], [{"name": "Ridley Scott", "roles": ["Director"], "film_count": 2}])
         self.assertEqual({item["slug"] for item in body["items"]}, {"alien", "gladiator"})
 
-    def test_index_follows_catalog_changes(self):
-        self.assertEqual(self.slugs("moonstruck"), [])
+    def add_moonstruck(self):
         with Session(self.engine) as db:
             db.add(Movie(tmdb_id=999, slug="moonstruck", title="Moonstruck", release_date=date(1987, 1, 1), status="released", genres=["Romance"]))
             db.commit()
-        with mock.patch.object(search_engine, "RECHECK_SECONDS", 0):
+
+    def test_catalog_changes_rebuild_the_index_without_making_searches_wait(self):
+        self.assertEqual(self.slugs("moonstruck"), [])
+        self.add_moonstruck()
+        waiting = []
+        with mock.patch.object(search_engine, "RECHECK_SECONDS", 0), mock.patch.object(search_engine, "Thread") as thread:
+            thread.side_effect = lambda target, args, **_: waiting.append(lambda: target(*args)) or mock.Mock()
+            search_engine._INDEXES[self.engine].rebuild_after = 0
+            self.assertEqual(self.slugs("moonstruck"), [])
+            self.assertEqual(self.slugs("alien")[0], "alien")
+            self.assertEqual(len(waiting), 1)  # one rebuild, however many searches arrive
+            waiting[0]()
             self.assertEqual(self.slugs("moonstruck"), ["moonstruck"])
+
+    def test_rebuilds_are_spaced_out_and_a_failed_one_keeps_the_old_index(self):
+        self.slugs("alien")
+        self.add_moonstruck()
+        cached = search_engine._INDEXES[self.engine]
+        with mock.patch.object(search_engine, "RECHECK_SECONDS", 0), mock.patch.object(search_engine, "Thread") as thread:
+            cached.rebuild_after = float("inf")
+            self.slugs("alien")
+            thread.assert_not_called()
+        cached.rebuilding = True
+        with mock.patch.object(search_engine, "_build", side_effect=RuntimeError("database away")), self.assertLogs(search_engine.logger, "ERROR"):
+            search_engine._rebuild(self.engine, (0,))
+        self.assertFalse(cached.rebuilding)
+        self.assertEqual(self.slugs("alien")[0], "alien")
+
+    def test_finished_words_and_loose_genre_words_stay_literal(self):
+        with Session(self.engine) as db:
+            def film(number, title, overview, genres, cast=()):
+                db.add(Movie(tmdb_id=700 + number, slug=f"film-{number}", title=title, release_date=date(2010, 1, 1), status="released", genres=genres,
+                    tmdb_popularity=900 if cast else 1, overview=overview, enrichment_data={"cast": list(cast)}))
+            film(0, "Verbal", "A crime story.", ["Crime"], ["Kevin Spacey"])
+            film(1, "Orbit Job", "A heist in deep space.", ["Adventure"])
+            for number in range(2, 6):
+                film(number, f"Job {number}", "A heist.", ["Crime"])
+            db.commit()
+        self.assertEqual(self.slugs("space heist"), ["film-1"])
+        self.assertIn("film-0", self.slugs("kevin space"))
 
     def test_search_hydrates_only_the_requested_page(self):
         self.slugs("alien")

@@ -1,20 +1,22 @@
 """Ranked catalog search with typo tolerance and natural phrases.
 
-The index is a small in-process structure built from stored catalog rows and
-rebuilt when the catalog changes. Every word in a query must match somewhere:
+The index is a small in-process structure built from stored catalog rows. When the
+catalog changes, a new one is built in the background while the old one keeps
+answering. Every word in a query must match somewhere:
 title, people, characters, series, studio, genre, year, language or story. Words
 are never turned into hard filters, so "1917" finds both the film called 1917
 and films from that year, with the title first.
 """
 from __future__ import annotations
 
+import logging
 import math
 import re
 import unicodedata
 from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass, field
-from threading import Lock
+from threading import Lock, Thread
 from time import monotonic
 from weakref import WeakKeyDictionary
 
@@ -26,9 +28,13 @@ from app.repositories.movies import is_demo_row
 from app.services.catalog_enrichment import CATALOG_ENRICHMENTS
 from app.services.film_facts import film_facts
 
+logger = logging.getLogger(__name__)
+
 MAX_QUERY_LENGTH, MAX_WORDS, RECHECK_SECONDS = 200, 12, 5
+REST_FACTOR = 20  # after a rebuild, wait this many times its duration before the next one
 WEIGHTS = {"title": 10.0, "people": 7.0, "series": 7.0, "genre": 6.0, "character": 5.0, "studio": 4.0,
            "year": 5.0, "place": 3.0, "subject": 3.0, "story": 1.4}
+_BY_WEIGHT = sorted(WEIGHTS.items(), key=lambda item: -item[1])
 STOPWORDS = frozenset("a an and the of in on at to for with by from about is film films movie movies starring directed featuring set like best good some".split())
 # Everyday words for the catalog's own genre names.
 GENRE_WORDS = {
@@ -38,14 +44,24 @@ GENRE_WORDS = {
     "westerns": "Western", "documentaries": "Documentary", "musical": "Music", "musicals": "Music", "historical": "History",
     "heist": "Crime", "gangster": "Crime", "mysteries": "Mystery", "whodunit": "Mystery", "magical": "Fantasy", "superhero": "Action",
 }
+# These only hint at a genre, so the genre is used when few films contain the word itself.
+LOOSE_GENRE_WORDS = frozenset({"heist", "gangster", "superhero"})
 _JOINED = ((re.compile(r"\bsci[\s-]?fi\b"), "scifi"), (re.compile(r"\brom[\s-]?com\b"), "romantic funny"))
+
+
+_SEPARATORS = re.compile(r"[\W_]+")
 
 
 def normalize(text: str) -> str:
     """Case, accent and punctuation insensitive text: Amélie -> amelie."""
-    plain = unicodedata.normalize("NFKD", text.casefold().replace("ß", "ss").replace("ø", "o").replace("ł", "l"))
-    plain = "".join(char for char in plain if not unicodedata.combining(char))
-    return " ".join(re.sub(r"[^\w]+", " ", re.sub(r"['’]", "", plain.casefold())).replace("_", " ").split())
+    if text.isascii():
+        plain = text.lower()
+    else:
+        plain = unicodedata.normalize("NFKD", text.casefold().replace("ß", "ss").replace("ø", "o").replace("ł", "l"))
+        for mark in {char for char in set(plain) if unicodedata.combining(char)}:
+            plain = plain.replace(mark, "")
+        plain = plain.casefold().replace("’", "")
+    return " ".join(_SEPARATORS.sub(" ", plain.replace("'", "")).split())
 
 
 @dataclass
@@ -106,18 +122,17 @@ class SearchIndex:
         if is_demo_row(row.tmdb_id, row.provider_metadata):
             self.demo.add(row.id)
         seen = set()
-        for name, values in fields.items():
-            weight = WEIGHTS[name]
+        for name, weight in _BY_WEIGHT:  # heaviest first, so a word's first field is its best
+            values = fields[name]
             words = set(normalize(" ".join(values)).split())
             if name in {"title", "series", "character"}:
                 words |= {joined for value in values for joined in _joined_pairs(value)}
             if name in {"title", "people", "series", "character"}:
                 self.names.update(word for word in words if len(word) > 3 and not word.isdigit())
-            for word in words:
-                self.postings[word][row.id] = max(weight, self.postings[word].get(row.id, 0.0))
+            for word in words - seen:
+                self.postings[word][row.id] = weight
+                frequency[word] += 1
             seen |= words
-        for word in seen:
-            frequency[word] += 1
         for role, people in (("Director", directors), ("Cast", cast), ("Writer", writers)):
             for person in dict.fromkeys(people):
                 credit = self.credits.setdefault(normalize(person), {"name": person, "roles": [], "films": set()})
@@ -135,8 +150,11 @@ class SearchIndex:
     def _rarity(self, word):
         return 0.55 + 0.45 * math.log1p(self.size / max(1, self.frequency.get(word, 1))) / math.log1p(self.size)
 
-    def _matches(self, word):
-        """Films matching one query word: exact, then word starts, then its genre meaning."""
+    def _matches(self, word, complete=True):
+        """Films matching one query word: exact, then word starts, then its genre meaning.
+
+        ``complete`` is off for finished words, so "space heist" does not match Kevin Spacey.
+        """
         scores: dict[int, float] = {}
 
         def add(term, factor):
@@ -149,11 +167,11 @@ class SearchIndex:
         for variant in ({word[:-1], word[:-2] if word.endswith("es") else ""} if word.endswith("s") else {word + "s"}):
             if len(variant) > 2:
                 add(variant, 0.9)
-        if len(word) > 1 and not word.isdigit():
+        if (complete or word not in self.postings) and len(word) > 1 and not word.isdigit():
             for term in self._prefix(word):
                 if term != word:
                     add(term, 0.75 * len(word) / len(term) + 0.1)
-        if word in GENRE_WORDS:
+        if word in GENRE_WORDS and not (word in LOOSE_GENRE_WORDS and len(scores) >= 5):
             concept = normalize(GENRE_WORDS[word]).split()
             sets = [self.postings.get(term, {}) for term in concept]
             for movie_id in set.intersection(*(set(items) for items in sets)) if sets else ():
@@ -192,7 +210,7 @@ class SearchIndex:
 
         corrections, matches = {}, []
         for word in meaningful:
-            found = self._matches(word)
+            found = self._matches(word, complete=word == words[-1])
             if not found:
                 corrected = self._correct(word, phrase)
                 if corrected:
@@ -271,29 +289,76 @@ def _edits(left: str, right: str, limit: int) -> int:
     return previous[-1]
 
 
+@dataclass
+class _Cached:
+    index: SearchIndex
+    version: tuple
+    checked: float
+    rebuild_after: float
+    rebuilding: bool = False
+
+
 _INDEXES: WeakKeyDictionary = WeakKeyDictionary()
 _LOCK = Lock()
 
 
+def _catalog_version(db: Session) -> tuple:
+    return tuple(db.execute(select(func.count(Movie.id), func.max(Movie.id), func.max(Movie.updated_at))).one())
+
+
+def _build(db: Session, version: tuple) -> _Cached:
+    started = monotonic()
+    index = SearchIndex(db.execute(select(Movie.id, Movie.tmdb_id, Movie.slug, Movie.title, Movie.overview, Movie.genres,
+        Movie.release_date, Movie.tmdb_popularity, Movie.enrichment_data, Movie.provider_metadata)))
+    now = monotonic()
+    logger.info("Search index built: %d films in %.1fs", len(index.titles), now - started)
+    return _Cached(index, version, now, now + (now - started) * REST_FACTOR)
+
+
+def _rebuild(engine, version: tuple) -> None:
+    try:
+        with Session(engine) as db:
+            fresh = _build(db, version)
+        with _LOCK:
+            _INDEXES[engine] = fresh
+    except Exception:
+        logger.exception("Search index rebuild failed; keeping the previous one")
+        with _LOCK:
+            cached = _INDEXES[engine]
+            cached.rebuilding, cached.rebuild_after = False, monotonic() + 60
+
+
 def get_index(db: Session) -> SearchIndex:
-    """Reuse the index until stored films change; checked at most every few seconds."""
+    """The current index. Only the very first request waits for a build; later changes are picked up in the background."""
     engine = db.get_bind()
     engine = getattr(engine, "engine", engine)
     cached = _INDEXES.get(engine)
-    if cached and monotonic() - cached[1] < RECHECK_SECONDS:
-        return cached[2]
+    if cached is None:
+        with _LOCK:
+            cached = _INDEXES.get(engine)
+            if cached is None:
+                cached = _INDEXES[engine] = _build(db, _catalog_version(db))
+        return cached.index
+    now = monotonic()
+    if cached.rebuilding or now < cached.rebuild_after or now - cached.checked < RECHECK_SECONDS:
+        return cached.index
+    version = _catalog_version(db)
     with _LOCK:
-        cached = _INDEXES.get(engine)
-        if cached and monotonic() - cached[1] < RECHECK_SECONDS:
-            return cached[2]
-        version = tuple(db.execute(select(func.count(Movie.id), func.max(Movie.id), func.max(Movie.updated_at))).one())
-        if cached and cached[0] == version:
-            index = cached[2]
-        else:
-            index = SearchIndex(db.execute(select(Movie.id, Movie.tmdb_id, Movie.slug, Movie.title, Movie.overview, Movie.genres,
-                Movie.release_date, Movie.tmdb_popularity, Movie.enrichment_data, Movie.provider_metadata)))
-        _INDEXES[engine] = (version, monotonic(), index)
-        return index
+        cached.checked = now
+        start = version != cached.version and not cached.rebuilding and _INDEXES.get(engine) is cached
+        cached.rebuilding = cached.rebuilding or start
+    if start:
+        Thread(target=_rebuild, args=(engine, version), daemon=True, name="search-index").start()
+    return cached.index
+
+
+def warm_index(engine) -> None:
+    """Build the index ahead of the first visitor."""
+    try:
+        with Session(engine) as db:
+            get_index(db)
+    except Exception:
+        logger.exception("Search index could not be prepared at startup")
 
 
 def search_catalog(db: Session, query: str) -> SearchOutcome:

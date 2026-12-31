@@ -182,6 +182,12 @@ def startup_event():
             logger.info("Running startup sync inline (blocking)")
             logger.info("Startup sync finished: %s", run_startup_sync_inline())
 
+    # 3. Prepare search in the background so the first visitor does not wait for it
+    if settings.is_production:
+        from app.db.session import engine
+        from app.services.search_engine import warm_index
+        threading.Thread(target=warm_index, args=(engine,), daemon=True, name="search-index").start()
+
     if settings.ENABLE_JOB_WORKER:
         from job_worker import run_worker
         _worker_stop.clear()

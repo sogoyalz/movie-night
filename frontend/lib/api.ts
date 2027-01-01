@@ -419,8 +419,11 @@ export const movieApi = {
   getDiscoveryDashboard: async () =>
     (await api.get<DiscoveryDashboardResponse>('/api/search/dashboard')).data,
   getRelated: async (id: number) => (await api.get<RelatedMovie[]>(`/api/movies/${id}/related`)).data,
+  /** The choices in the filter menus. Large, so only fetched by pages that are showing them. */
+  filterMenus: async (signal?: AbortSignal) =>
+    (await api.get<PaginatedMovieResponse>('/api/movies/browse', { params: { page_size: 1 }, signal })).data.facets,
   searchMovies: async (params: Record<string, string | number | undefined>, signal?: AbortSignal) =>
-    (await api.get<SearchResponse>('/api/search', { params, signal })).data,
+    (await api.get<SearchResponse>('/api/search', { params: { ...params, facets: 'false' }, signal })).data,
   instantSearch: async (q: string, signal?: AbortSignal) =>
     (await api.get<InstantSearchResponse>('/api/search/instant', { params: { q, limit: 6 }, signal })).data,
   searchSuggestions: async (query: string) =>

@@ -32,6 +32,7 @@ def search_movies(
     sort: str = Query(default="relevance"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=24, ge=1, le=48),
+    facets: bool = Query(default=True),
     db: Session = Depends(get_db),
 ):
     """Ranked search over titles, people, characters, series, genres, years and story."""
@@ -52,6 +53,7 @@ def search_movies(
             sort=sort,
             page=page,
             page_size=page_size,
+            facets=facets,
         ),
     )
     return SearchResponse(

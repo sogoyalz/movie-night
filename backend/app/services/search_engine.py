@@ -88,6 +88,8 @@ class SearchIndex:
         frequency: dict[str, int] = defaultdict(int)
         for row in rows:
             self._add(row, frequency)
+        # Every name on its own line, each word after a space, so one text scan finds words by their start.
+        self.name_lines = "".join(f"\n {name}" for name in self.credits) + "\n"
         self.size = max(1, len(self.titles))
         self.words = sorted(self.postings)
         self.frequency = frequency
@@ -257,16 +259,26 @@ class SearchIndex:
         hits.sort(key=lambda hit: (-hit.score, self.titles[hit.movie_id], hit.movie_id))
         return SearchOutcome(hits, phrase if corrections and hits else None, self._people(phrase), partial)
 
+    def _names_with(self, words):
+        """Names in which every given word starts some word of the name."""
+        lines, starts = self.name_lines, sorted((f" {word}" for word in words), key=len, reverse=True)
+        at = lines.find(starts[0])
+        while at >= 0:
+            end = lines.index("\n", at)
+            line = lines[lines.rindex("\n", 0, at) + 1:end]
+            if all(start in line for start in starts):
+                yield line[1:]
+            at = lines.find(starts[0], end)
+
     def _people(self, phrase, limit=4):
         words = [word for word in phrase.split() if word not in STOPWORDS]
         if not words or len(" ".join(words)) < 3:
             return []
         found = []
-        for name, credit in self.credits.items():
-            parts = name.split()
-            if all(any(part.startswith(word) for part in parts) for word in words):
-                exact = name == " ".join(words)
-                found.append(((not exact, not all(word in parts for word in words), -len(credit["films"]), name), credit))
+        for name in self._names_with(words):
+            credit, parts = self.credits[name], name.split()
+            exact = name == " ".join(words)
+            found.append(((not exact, not all(word in parts for word in words), -len(credit["films"]), name), credit))
         return [{"name": credit["name"], "roles": credit["roles"], "film_count": len(credit["films"])}
                 for _, credit in sorted(found, key=lambda item: item[0])[:limit]]
 

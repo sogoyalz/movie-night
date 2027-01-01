@@ -1,6 +1,6 @@
 from datetime import datetime
 import uuid
-from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base
 
@@ -15,6 +15,10 @@ class Account(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
     # Set only for someone who joined one room by link; the row is deleted after this time.
     guest_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Authenticator app keys, encrypted with the server's key. Pending until the first code proves the app works.
+    two_step_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    two_step_pending: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    two_step_used: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class LoginSession(Base):

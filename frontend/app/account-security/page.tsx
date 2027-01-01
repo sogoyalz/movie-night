@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { SignedInBrowsers } from './SignedInBrowsers'
+import { TwoStep } from './TwoStep'
 import { accountError, applyAccount, csrfHeaders, useAccount, type AuthState } from '@/lib/account'
 
 export default function AccountSecurity() {
@@ -42,7 +43,7 @@ function SecurityForm({ auth }: { auth: AuthState | null }) {
   }
   return <main className="page-shell"><section className="panel account-panel">
     <h1>{auth ? 'Save a recovery code' : 'Reset your password'}</h1>
-    <p className="subtle">{auth ? 'Keep this code in your password manager. It can reset your password if you lose access. Generating a new code replaces your previous one.' : 'Enter the recovery code you saved earlier. A successful reset signs out every session and uses up the code.'}</p>
+    <p className="subtle">{auth ? 'Keep this code in your password manager. It can reset your password if you lose access. Generating a new code replaces your previous one.' : 'Enter the recovery code you saved earlier. A successful reset signs out every session, turns off two-step sign-in and uses up the code.'}</p>
     {done ? <p role="status">Password reset. Sign in with your new password, then generate a new recovery code.</p> : <form className="account-form" onSubmit={submit}>
       {!auth && <><label htmlFor="recovery-user">Username</label><input className="search-input" id="recovery-user" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required minLength={3} maxLength={32} />
         <label htmlFor="recovery-code">Recovery code</label><input className="search-input" id="recovery-code" autoComplete="off" spellCheck={false} value={code} onChange={e => setCode(e.target.value)} required minLength={32} maxLength={128} /></>}
@@ -54,7 +55,7 @@ function SecurityForm({ auth }: { auth: AuthState | null }) {
     {generated && <div role="status"><p>Save this code now. It is shown only here and will disappear when you leave.</p><code style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{generated}</code><p><button className="cta-button secondary-button" onClick={() => setGenerated('')}>I saved it — hide code</button></p></div>}
     {!auth && !done && <p>No saved code? This account cannot be recovered through this form.</p>}
     <p><Link href="/watchlist">{auth ? 'Back to watchlist' : 'Back to sign in'}</Link></p>
-  </section>{auth && <><SignedInBrowsers auth={auth} /><AccountControls auth={auth} /></>}</main>
+  </section>{auth && <><TwoStep auth={auth} /><SignedInBrowsers auth={auth} /><AccountControls auth={auth} /></>}</main>
 }
 
 function AccountControls({ auth }: { auth: AuthState }) {

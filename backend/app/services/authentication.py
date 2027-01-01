@@ -104,7 +104,11 @@ def create_session(db: Session, account: Account, request: Request, response: Re
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True,
                         secure=settings.is_production, samesite="strict", path="/api")
     response.headers["Cache-Control"] = "private, no-store"
-    return {"user": {"id": account.id, "username": account.username}, "csrf_token": session.csrf_token}
+    return auth_state(account, session)
+
+
+def auth_state(account: Account, session: LoginSession) -> dict:
+    return {"user": {"id": account.id, "username": account.username, "two_step": account.two_step_secret is not None}, "csrf_token": session.csrf_token}
 
 
 def account_session(request: Request, db: Session) -> LoginSession | None:

@@ -12,6 +12,7 @@ class PrivateResponse(BaseModel):
 class AccountUser(PrivateResponse):
     id: int
     username: str
+    two_step: bool
 
 
 class AuthState(PrivateResponse):
@@ -25,6 +26,11 @@ class Ok(PrivateResponse):
 
 class RecoveryCode(PrivateResponse):
     recovery_code: str
+
+
+class TwoStepSetup(PrivateResponse):
+    secret: str
+    link: str
 
 
 class RevokedSessions(PrivateResponse):

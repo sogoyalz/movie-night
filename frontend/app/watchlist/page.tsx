@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
+import axios from 'axios'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,16 +17,22 @@ export default function WatchlistPage() {
   return account.data ? <PrivateWatchlist key={account.data.user.id} auth={account.data} /> : <AccountForm />
 }
 
+/** The password was right, and the account also wants a code from a phone. */
+const needsCode = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 428
+
 function AccountForm() {
   const router = useRouter()
   const client = useQueryClient()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [codeAsked, setCodeAsked] = useState(false)
+  const [code, setCode] = useState('')
   const mutation = useMutation({
-    mutationFn: async () => (await api.post<AuthState>(`/api/auth/${mode}`, { username, password })).data,
+    mutationFn: async () => (await api.post<AuthState>(`/api/auth/${mode}`, { username, password, ...(codeAsked ? { code } : {}) })).data,
+    onError: error => { if (needsCode(error)) setCodeAsked(true); setCode('') },
     onSuccess: async auth => {
-      await applyAccount(client, auth); setPassword('')
+      await applyAccount(client, auth); setPassword(''); setCode('')
       const continuation = new URLSearchParams(window.location.hash.slice(1)).get('returnTo')
       if (continuation) {
         const target = new URL(continuation, window.location.origin)
@@ -40,16 +47,19 @@ function AccountForm() {
       <p className="subtle">Save films for later and keep track of what you’ve watched.</p>
       <form className="account-form" onSubmit={submit}>
         <label htmlFor="username">Username</label>
-        <input id="username" className="search-input" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" aria-describedby="username-help" />
+        <input id="username" className="search-input" autoComplete="username" value={username} onChange={e => { setUsername(e.target.value); setCodeAsked(false) }} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" aria-describedby="username-help" />
         <small id="username-help">3–32 letters, numbers, or underscores. Usernames are not case-sensitive.</small>
         <label htmlFor="password">Password</label>
         <input id="password" className="search-input" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} required minLength={12} maxLength={128} aria-describedby="password-help" />
         <small id="password-help">Use a unique password of at least 12 characters. After signing in, save a recovery code in Account security.</small>
-        {mutation.isError ? <p role="alert">{accountError(mutation.error)}</p> : null}
+        {codeAsked && <><label htmlFor="sign-in-code">6-digit code from your authenticator app</label>
+          <input id="sign-in-code" className="search-input" inputMode="numeric" autoComplete="one-time-code" autoFocus required pattern="[0-9]{6}" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} aria-describedby="code-help" />
+          <small id="code-help">Lost your phone? Reset your password with your recovery code instead.</small></>}
+        {mutation.isError && !needsCode(mutation.error) ? <p role="alert">{accountError(mutation.error)}</p> : null}
         <button className="cta-button" disabled={mutation.isPending}>{mutation.isPending ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
       </form>
       <p><Link href="/account-security" style={{ display: 'inline-block', padding: '6px 0' }}>Forgot your password? Use a recovery code</Link></p>
-      <button className="cta-button secondary-button" style={{ marginTop: 16 }} disabled={mutation.isPending} onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); mutation.reset() }}>{mode === 'login' ? 'New here? Create an account' : 'Already registered? Sign in'}</button>
+      <button className="cta-button secondary-button" style={{ marginTop: 16 }} disabled={mutation.isPending} onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setCodeAsked(false); mutation.reset() }}>{mode === 'login' ? 'New here? Create an account' : 'Already registered? Sign in'}</button>
     </section>
   </main>
 }

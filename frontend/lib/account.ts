@@ -2,7 +2,7 @@ import axios from 'axios'
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { api, type MovieSummary } from './api'
 
-export type AuthState = { user: { id: number; username: string }; csrf_token: string }
+export type AuthState = { user: { id: number; username: string; two_step: boolean }; csrf_token: string }
 export type SavedMovie = { movie: MovieSummary; status: 'planned' | 'watched'; added_at: string }
 export type Watchlist = { items: SavedMovie[]; total: number; page: number; total_pages: number }
 
@@ -27,7 +27,7 @@ export function accountError(error: unknown) {
   if (axios.isAxiosError(error) && typeof error.response?.data?.detail === 'string') return error.response.data.detail
   if (axios.isAxiosError(error)) {
     const detail = error.response?.data?.detail
-    const labels: Record<string,string> = { username:'Username', name:'Name', password:'Password', recovery_code:'Recovery code', title:'Room name', genres:'Genres', favorites:'Favourite movies', round_id:'Voting round' }
+    const labels: Record<string,string> = { username:'Username', name:'Name', password:'Password', recovery_code:'Recovery code', code:'Code', title:'Room name', genres:'Genres', favorites:'Favourite movies', round_id:'Voting round' }
     if (Array.isArray(detail)) {
       const messages = detail.slice(0,3).map(item => {
         const field = Array.isArray(item?.loc) ? labels[item.loc.at(-1)] : undefined

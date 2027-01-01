@@ -12,10 +12,11 @@ from app.db.session import get_db
 from app.models.account import Account, LoginSession, WatchlistEntry
 from app.models.movie import Movie
 from app.repositories.movies import summary_analytics_option
-from app.services.authentication import COOKIE, create_session, current_session, hash_password, passwords, require_same_origin, throttle_auth, token_digest, verify_password, now
+from app.services.authentication import COOKIE, auth_state, create_session, current_session, hash_password, passwords, require_same_origin, throttle_auth, token_digest, verify_password, now
 
+from app.services import two_step
 from app.services.password_rules import weak_password
-from app.schemas.account import AuthState, Ok, RecoveryCode, RevokedSessions, SignedInBrowser, WatchlistPage, AccountExport
+from app.schemas.account import AuthState, Ok, RecoveryCode, RevokedSessions, SignedInBrowser, TwoStepSetup, WatchlistPage, AccountExport
 
 router = APIRouter()
 
@@ -28,6 +29,10 @@ class Credentials(BaseModel):
     @classmethod
     def normalize(cls, value):
         return value.strip().lower() if isinstance(value, str) else value
+
+
+class SignIn(Credentials):
+    code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
 
 
 class WatchStatus(BaseModel):
@@ -57,12 +62,18 @@ def register(payload: Credentials, request: Request, response: Response, db: Ses
 
 
 @router.post("/auth/login", response_model=AuthState)
-def login(payload: Credentials, request: Request, response: Response, db: Session = Depends(get_db)):
+def login(payload: SignIn, request: Request, response: Response, db: Session = Depends(get_db)):
     require_same_origin(request)
     throttle_auth(request, payload.username)
     account = db.scalar(select(Account).where(Account.username == payload.username))
     if not verify_password(account, payload.password):
         raise HTTPException(401, "Invalid username or password")
+    if account.two_step_secret:
+        if payload.code is None:
+            raise HTTPException(428, "Enter the code from your authenticator app")
+        if not two_step.spend_code(db, account, account.two_step_secret, payload.code):
+            db.rollback()
+            raise HTTPException(401, "That code didn’t work. Wait for the next one and try again")
     verified_hash = account.password_hash
     next_hash = hash_password(payload.password) if passwords.check_needs_rehash(verified_hash) else verified_hash
     # A conditional write rechecks the credential and holds the account write
@@ -83,7 +94,7 @@ def me(response: Response, session: LoginSession = Depends(current_session), db:
     if account is None:
         raise HTTPException(401, "Account no longer exists")
     response.headers["Cache-Control"] = "private, no-store"
-    return {"user": {"id": account.id, "username": account.username}, "csrf_token": session.csrf_token}
+    return auth_state(account, session)
 
 
 @router.post("/auth/logout", response_model=Ok)
@@ -196,7 +207,8 @@ def recover(payload: RecoveryReset, request: Request, response: Response, db: Se
     recovered = db.execute(update(Account).where(
         Account.username == payload.username,
         Account.recovery_hash == token_digest(payload.recovery_code),
-    ).values(password_hash=password_hash, recovery_hash=None).returning(Account.id)).scalar_one_or_none()
+    # The code also replaces a lost phone, so it turns two-step sign-in off.
+    ).values(password_hash=password_hash, recovery_hash=None, two_step_secret=None, two_step_pending=None).returning(Account.id)).scalar_one_or_none()
     if recovered is None:
         db.rollback()
         raise HTTPException(400, "Invalid username or recovery code")
@@ -235,6 +247,64 @@ def change_password(payload: PasswordChange, request: Request, response: Respons
     account.recovery_hash = None
     db.execute(delete(LoginSession).where(LoginSession.account_id == account.id))
     return create_session(db, account, request, response)
+
+
+class TwoStepCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class TwoStepOff(RecoverySetup):
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+@router.post("/auth/two-step/start", response_model=TwoStepSetup)
+def start_two_step(payload: RecoverySetup, request: Request, response: Response,
+                   session: LoginSession = Depends(current_session), db: Session = Depends(get_db)):
+    if not two_step.available():
+        raise HTTPException(503, "Two-step sign-in is not set up on this server")
+    account = _reauthenticate(payload, request, session, db)
+    if account.two_step_secret:
+        raise HTTPException(409, "Two-step sign-in is already on")
+    secret = two_step.new_secret()
+    account.two_step_pending = two_step.seal(secret)
+    db.commit()
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"secret": secret, "link": two_step.setup_link(secret, account.username)}
+
+
+@router.post("/auth/two-step/confirm", response_model=RecoveryCode)
+def confirm_two_step(payload: TwoStepCode, request: Request, response: Response,
+                     session: LoginSession = Depends(current_session), db: Session = Depends(get_db)):
+    """Turns it on once a code proves the app works, and hands out the only way back in without the phone."""
+    account = db.get(Account, session.account_id)
+    throttle_auth(request, account.username if account else "unknown")
+    if account is None or not account.two_step_pending:
+        raise HTTPException(409, "Start again to get a new setup key")
+    if not two_step.spend_code(db, account, account.two_step_pending, payload.code):
+        db.rollback()
+        raise HTTPException(400, "That code didn’t work. Check your phone’s clock and try the next one")
+    code = secrets.token_urlsafe(32)
+    account.two_step_secret, account.two_step_pending, account.recovery_hash = account.two_step_pending, None, token_digest(code)
+    db.execute(delete(LoginSession).where(LoginSession.account_id == account.id, LoginSession.token_hash != session.token_hash))
+    db.commit()
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"recovery_code": code}
+
+
+@router.post("/auth/two-step/off", response_model=Ok)
+def stop_two_step(payload: TwoStepOff, request: Request, response: Response,
+                  session: LoginSession = Depends(current_session), db: Session = Depends(get_db)):
+    account = _reauthenticate(payload, request, session, db)
+    if not account.two_step_secret:
+        raise HTTPException(409, "Two-step sign-in is already off")
+    if not two_step.spend_code(db, account, account.two_step_secret, payload.code):
+        db.rollback()
+        raise HTTPException(400, "That code didn’t work. Wait for the next one and try again")
+    account.two_step_secret = None
+    db.commit()
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"ok": True}
 
 
 @router.post("/auth/revoke-other-sessions", response_model=RevokedSessions)

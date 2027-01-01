@@ -55,3 +55,7 @@ Verify public HTTPS, readiness, catalog browsing, recommendation filters, accoun
 Free services have quotas and cold starts. Render may sleep after inactivity, so the first request can be slow. Do not use keep-alive pings to bypass free-tier sleeping. This is a portfolio deployment, not an always-on availability commitment.
 
 Official references: [Render free limits](https://render.com/docs/free), [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Neon plans](https://neon.com/pricing).
+
+## The server key
+
+`SECRET_KEY` encrypts the keys behind two-step sign-in, so it must be random, at least 32 characters long and kept somewhere safe. Without a proper one, two-step sign-in stays unavailable. If it is ever replaced, people who use two-step sign-in need their recovery code to get back in.

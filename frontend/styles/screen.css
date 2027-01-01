@@ -31,7 +31,8 @@ h3 { font-weight:700; letter-spacing:-.015em; }
 .search-trigger:hover { background:#ffffffe0; }
 .header-watchlist { border:0; padding:9px 0; font-size:16px; font-weight:700; }
 .header-watchlist:hover { color:var(--accent); }
-.search-dialog { border:0; border-radius:26px; background:var(--surface); }
+/* Held near the top: a centred window would jump from under the pointer as results arrive. */
+.search-dialog { margin-top:min(12svh,110px); max-height:80svh; border:0; border-radius:26px; background:var(--surface); }
 .search-dialog h2 { margin:0; font-size:clamp(28px,4vw,42px); }
 .search-dialog-top { margin-bottom:24px; }
 .search-dialog::backdrop { background:color-mix(in srgb,var(--bg) 82%,transparent); }

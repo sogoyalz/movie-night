@@ -1,6 +1,18 @@
 import { test, expect } from '@playwright/test'
 import { expectReadableText } from './contrast'
 
+test('the search box stays still while results arrive', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Search films or people — ⌘ K', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'What’s on your mind?' })
+  const input = dialog.getByRole('textbox', { name: 'Search movies' })
+  const before = (await input.boundingBox())!.y
+  await input.fill('chat')
+  await expect(dialog.locator('.suggestion-row').first()).toBeVisible()
+  expect((await input.boundingBox())!.y).toBeCloseTo(before, 0)
+})
+
 test('search is a keyboard-accessible modal and restores focus on Escape', async ({ page }) => {
   await page.goto('/')
   const trigger=page.getByRole('button',{name:'Search films or people — ⌘ K',exact:true})

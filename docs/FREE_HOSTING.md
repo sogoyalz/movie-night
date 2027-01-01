@@ -36,6 +36,18 @@ Periodic refresh and continuous job polling are disabled to avoid keeping the fr
 
 Import the GitHub repository on Vercel Hobby, choose the `frontend` root directory, and set the framework to Next.js. Configure server-only `API_BASE_URL` with the Render API HTTPS URL and `PROXY_SHARED_SECRET` with the identical backend value. Also set `TRUSTED_CLIENT_IP_HEADER=x-real-ip`, which Vercel sets to the visitor's address; without it all visitors share one per-address limit. Use that value only on Vercel. Update the backend's allowed origin to the final Vercel production URL. Preview URLs are not automatically allowed to perform authenticated writes.
 
+## Publishing
+
+Every commit on `main` is checked and then published by the last job in `.github/workflows/ci.yml`: the API first, then the website once the API reports the new commit, then `scripts/check_live.py`. The API restarts only when something in `backend/` changed. If a check or the API fails, the website stays as it was. Only the newest commit is published.
+
+Create a GitHub environment named `production`, limited to the `main` branch, with these secrets:
+
+- `RENDER_DEPLOY_HOOK`: the API service's deploy hook, from its Render settings.
+- `VERCEL_TOKEN`: a Vercel token limited to the team that owns the website. It expires, so note the date.
+- `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`: from `.vercel/project.json` after `vercel link`.
+
+Then set the repository variables `SITE_URL`, `API_URL` and `PUBLISH`. Publishing happens only while `PUBLISH` is `on`.
+
 ## Verification before adding the URL to a resume
 
 Verify public HTTPS, readiness, catalog browsing, recommendation filters, account creation, watchlist persistence after a backend restart, and a two-person movie night. Confirm no credentials are exposed in browser responses or committed files. Local PostgreSQL compatibility is exercised by `tests/postgres_smoke.py` in CI, separately from the SQLite suite.

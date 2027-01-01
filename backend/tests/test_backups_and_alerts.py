@@ -16,9 +16,17 @@ from app.services.erasure_ledger import publish_pending, replay
 from tests import test_accounts as accounts
 
 KEY = "test-erasure-ledger-key-that-is-long-enough"
-spec = importlib.util.spec_from_file_location("check_live", Path(__file__).resolve().parents[2] / "scripts" / "check_live.py")
-check_live = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(check_live)
+
+
+def script(name):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[2] / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+check_live = script("check_live")
+publish_api = script("publish_api")
 
 
 class LedgerDatabaseTests(unittest.TestCase):
@@ -95,6 +103,21 @@ class LiveCheckTests(unittest.TestCase):
         def down():
             raise OSError()
         self.assertIn("did not answer", check_live.attempt(down))
+
+    def test_publishing_waits_for_the_asked_commit_and_gives_up_in_time(self):
+        answers = iter(["old", None, "new"])
+        self.assertTrue(publish_api.wait_for("new", lambda: next(answers), seconds=5, pause=0))
+        self.assertFalse(publish_api.wait_for("new", lambda: "old", seconds=0, pause=0))
+
+    def test_an_unknown_live_version_is_always_published(self):
+        self.assertFalse(publish_api.same_api(None, "HEAD"))
+        self.assertFalse(publish_api.same_api("not-a-commit", "HEAD"))
+
+    def test_publishing_only_calls_a_render_deploy_hook(self):
+        self.assertEqual(publish_api.hook_address("https://api.render.com/deploy/srv-1?key=k", "abc"), "https://api.render.com/deploy/srv-1?key=k&ref=abc")
+        for wrong in ("", "http://api.render.com/deploy/srv-1?key=k", "https://example.test/deploy?key=k", "https://api.render.com/deploy/srv-1"):
+            with self.assertRaises(SystemExit):
+                publish_api.hook_address(wrong, "abc")
 
 
 if __name__ == "__main__":

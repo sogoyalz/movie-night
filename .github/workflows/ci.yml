@@ -155,3 +155,46 @@ jobs:
           path: |
             package-lock.json
             frontend/package-lock.json
+  # Every commit on main that passes all the checks goes live: the API first, then the website.
+  # The repository variable PUBLISH pauses this; docs/FREE_HOSTING.md lists the secrets.
+  publish:
+    needs: [backend, frontend, live-setup, security]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLISH == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Is this still the newest commit?
+        id: newest
+        run: |
+          tip=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ "$tip" = "$GITHUB_SHA" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "A newer commit will be published instead."; fi
+      - name: Publish the API
+        if: steps.newest.outputs.yes
+        run: python3 scripts/publish_api.py --api "$API_URL" --commit "$GITHUB_SHA"
+        env:
+          API_URL: ${{ vars.API_URL }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      - name: Publish the website
+        if: steps.newest.outputs.yes
+        run: npx --yes vercel@69.12.0 deploy --prod --yes
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - name: Check the live site
+        if: steps.newest.outputs.yes
+        run: python3 scripts/check_live.py --site "$SITE_URL" --api "$API_URL"
+        env:
+          API_URL: ${{ vars.API_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}

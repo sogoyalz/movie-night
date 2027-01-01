@@ -7,7 +7,8 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health/ready
-    autoDeployTrigger: checksPass
+    # GitHub publishes each commit once its checks pass; see .github/workflows/ci.yml.
+    autoDeployTrigger: "off"
     envVars:
       - key: DATABASE_URL
         sync: false

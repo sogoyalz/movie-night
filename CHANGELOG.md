@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Guess the film: one well-known film a day, shown from very close. Each miss moves the camera back and gives a clue.
+- Two-step sign-in with an authenticator app. A recovery code still works if the phone is lost.
+- The site can be added to a phone or computer like an app.
+- GitHub actions are fixed to exact versions, and updates arrive as one pull request a month.
+
 ## 1.0.0
 
 The first full release.

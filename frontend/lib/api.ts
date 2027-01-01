@@ -136,6 +136,26 @@ export interface SearchResponse extends PaginatedMovieResponse {
   people: PersonMatch[]
 }
 
+export interface DailyFilm {
+  day: string
+  number: number
+  tries: number
+  picture: string
+  /** Where the camera starts, as shares of the picture's width and height. */
+  focus: [number, number]
+  clues: string[]
+  next_at: string
+}
+
+export interface DailyGuess {
+  correct: boolean
+  title: string
+  released: number
+  year: 'same' | 'later' | 'earlier'
+  genres: string[]
+  people: string[]
+}
+
 export interface InstantSearchResponse {
   items: MovieSummary[]
   total: number
@@ -426,6 +446,10 @@ export const movieApi = {
     (await api.get<SearchResponse>('/api/search', { params: { ...params, facets: 'false' }, signal })).data,
   instantSearch: async (q: string, signal?: AbortSignal) =>
     (await api.get<InstantSearchResponse>('/api/search/instant', { params: { q, limit: 6 }, signal })).data,
+  getDailyFilm: async () => (await api.get<DailyFilm>('/api/daily-film')).data,
+  guessDailyFilm: async (day: string, movie_id: number) =>
+    (await api.get<DailyGuess>('/api/daily-film/guess', { params: { day, movie_id } })).data,
+  getDailyAnswer: async (day: string) => (await api.get<MovieSummary>('/api/daily-film/answer', { params: { day } })).data,
   searchSuggestions: async (query: string) =>
     (await api.get<AutocompleteSuggestion[]>('/api/search/suggest', { params: { q: query } })).data,
   refreshAnalytics: async () =>

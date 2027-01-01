@@ -130,9 +130,9 @@ def _infer_catalog_source(movie: Movie) -> FieldSource:
         return "generated"
     if normalize_metadata(movie.provider_metadata).get("catalog_source") == "tmdb":
         return "sourced"
-    if movie.poster_url and "image.tmdb.org" in movie.poster_url:
+    if (movie.poster_url or "").startswith("https://image.tmdb.org/"):
         return "sourced"
-    if movie.backdrop_url and "image.tmdb.org" in movie.backdrop_url:
+    if (movie.backdrop_url or "").startswith("https://image.tmdb.org/"):
         return "sourced"
     if movie.slug in SEEDED_MOVIE_SLUGS:
         return "generated"

@@ -12,6 +12,6 @@ def weak_password(password: str, username: str) -> str | None:
     letters = re.sub(r"[^a-z0-9]", "", plain)
     if len(username) >= 4 and username in plain:
         return "Choose a password that does not contain your username"
-    if len(set(plain)) < 5 or (letters and any(letters in run for run in RUNS)) or re.sub(r"^\d+|\d+$", "", letters) in COMMON:
+    if len(set(plain)) < 5 or (letters and any(letters in run for run in RUNS)) or letters.strip("0123456789") in COMMON:
         return "That password is too easy to guess. Try a few unrelated words"
     return None

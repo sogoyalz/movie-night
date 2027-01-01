@@ -212,7 +212,7 @@ def _upsert_movie(db: Session, details: dict, result: TmdbSyncResult, *, used_sl
     existing = db.scalar(select(Movie).where(Movie.tmdb_id == tmdb_id))
     if existing is not None:
         from app.services.mock_data import SEEDED_MOVIE_SLUGS
-        if existing.slug in SEEDED_MOVIE_SLUGS and existing.poster_url and "images.unsplash.com" in existing.poster_url and normalize_metadata(existing.provider_metadata).get("catalog_source") != "tmdb":
+        if existing.slug in SEEDED_MOVIE_SLUGS and (existing.poster_url or "").startswith("https://images.unsplash.com/") and normalize_metadata(existing.provider_metadata).get("catalog_source") != "tmdb":
             raise RuntimeError("Ambiguous legacy demo identity; reconcile this movie before importing")
     slug = _resolve_slug_conflict(db, slug, tmdb_id, existing, used_slugs=used_slugs)
 
@@ -297,7 +297,7 @@ def _upsert_movie_summary(
     existing = db.scalar(select(Movie).where(Movie.tmdb_id == tmdb_id))
     if existing is not None:
         from app.services.mock_data import SEEDED_MOVIE_SLUGS
-        if existing.slug in SEEDED_MOVIE_SLUGS and existing.poster_url and "images.unsplash.com" in existing.poster_url and normalize_metadata(existing.provider_metadata).get("catalog_source") != "tmdb":
+        if existing.slug in SEEDED_MOVIE_SLUGS and (existing.poster_url or "").startswith("https://images.unsplash.com/") and normalize_metadata(existing.provider_metadata).get("catalog_source") != "tmdb":
             raise RuntimeError("Ambiguous legacy demo identity; reconcile this movie before importing")
     slug = _resolve_slug_conflict(db, slug, tmdb_id, existing, used_slugs=used_slugs)
 

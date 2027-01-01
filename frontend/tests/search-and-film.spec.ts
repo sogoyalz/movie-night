@@ -108,3 +108,15 @@ test('discover always offers genres to open', async ({ page }) => {
   await page.getByRole('link', { name: /^Drama/ }).click()
   await expect(page).toHaveURL(/genres\/Drama/)
 })
+
+test('filter menus load only when they are opened', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', request => { if (request.url().includes('/api/movies/browse') || request.url().includes('/api/search?')) asked.push(request.url()) })
+  await page.goto('/search?q=chat')
+  await expect(page.locator('.result-row').first()).toBeVisible()
+  expect(asked.filter(url => url.includes('/browse'))).toEqual([])
+  expect(asked.every(url => url.includes('facets=false'))).toBe(true)
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByLabel('Genre').selectOption('Horror')
+  await expect(page.locator('.result-row')).toHaveCount(1)
+})

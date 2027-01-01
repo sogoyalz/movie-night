@@ -63,6 +63,7 @@ export function SearchResults() {
     // Hold the current list while a filter or page of the same search loads.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] as { q?: string } | undefined)?.q === query ? previous : undefined,
   })
+  const menus = useQuery({ queryKey: ['filter-menus'], queryFn: ({ signal }) => movieApi.filterMenus(signal), enabled: filtersOpen, staleTime: 600_000 })
   const data = results.data
 
   return <main className="page-shell search-page">
@@ -77,7 +78,7 @@ export function SearchResults() {
         <label>Sort by <select className="compare-select" value={sort} onChange={event => change({ sort: event.target.value === 'relevance' ? null : event.target.value })}>{sorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
       <div className="search-filters" id="search-filters" hidden={!filtersOpen}>{filters.map(filter => <label key={filter.key}>{filter.label}
-        <select className="compare-select" value={searchParams.get(filter.key) || ''} onChange={event => change({ [filter.key]: event.target.value })}><option value="">Any</option>{data && filter.options(data.facets).map(option => <option key={option} value={option}>{filter.text ? filter.text(String(option)) : option}</option>)}</select>
+        <select className="compare-select" value={searchParams.get(filter.key) || ''} onChange={event => change({ [filter.key]: event.target.value })}><option value="">Any</option>{menus.data && filter.options(menus.data).map(option => <option key={option} value={option}>{filter.text ? filter.text(String(option)) : option}</option>)}</select>
       </label>)}</div>
       {active.length > 0 && <div className="active-filters">{active.map(filter => <button key={filter.key} onClick={() => change({ [filter.key]: null })} aria-label={`Remove ${filter.label} filter: ${filter.value}`}>{filter.text ? filter.text(filter.value) : filter.value} <X size={13} aria-hidden="true" /></button>)}<button className="clear-filters" onClick={() => change(Object.fromEntries(filters.map(filter => [filter.key, null])))}>Clear all</button></div>}
     </>}

@@ -24,7 +24,7 @@ venv/bin/python enrich_film_details.py --apply    # credits, facts and introduct
 venv/bin/python enrich_film_details.py --plots    # plots, one article at a time
 ```
 
-Films match by TMDB id or Wikidata id only, never by title, and existing credits are kept. Both steps save as they go and can be stopped and run again. Facts come from Wikidata (CC0). Introductions and plots are Wikipedia excerpts (CC BY-SA 4.0), so the film page always shows the article link and licence. Scores and money figures are as recorded on Wikidata and can lag behind their original source.
+Films match by TMDB id or Wikidata id only, never by title, and existing credits are kept. Both steps save as they go and can be stopped and run again. Facts come from Wikidata (CC0). Introductions and plots are Wikipedia excerpts (CC BY-SA 4.0), so the film page always shows the article link and licence. Scores and money figures are as recorded on Wikidata and can lag behind their original source. One is corrected by hand in the live library: the budget of *The Blues Brothers*, $27.5 million according to the AFI Catalog, where Wikidata has $270,000.
 
 ## New films every day
 

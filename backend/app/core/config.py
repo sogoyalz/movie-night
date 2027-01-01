@@ -12,7 +12,7 @@ def libpq_driver(url: str) -> str:
 
 class Settings(BaseSettings):
     APP_NAME: str = "Movie Night API"
-    APP_VERSION: str = "0.2.0"
+    APP_VERSION: str = "1.0.0"
     API_V1_PREFIX: str = "/api"
     ENVIRONMENT: str = "development"
     LOG_LEVEL: str = "INFO"

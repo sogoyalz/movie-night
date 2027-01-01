@@ -1,7 +1,7 @@
 {
   "name": "movie-night-infrastructure",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Database deployment configuration for Movie Night",
   "dependencies": {
     "@neon/config": "^1.7.0",

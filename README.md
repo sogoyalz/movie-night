@@ -9,6 +9,7 @@ Built with Next.js and TypeScript on the front, FastAPI and SQLAlchemy on the ba
 - **Browse:** a library of real films with filters, upcoming releases, and pages for directors, studios, genres and franchises.
 - **Search:** ranked results for titles, people, characters, genres, decades and plot descriptions, with typo correction.
 - **Film pages:** story, plot behind a spoiler toggle, cast with characters, production details and related films.
+- **How films look:** a beginner’s guide to cinematography and colour grading, with one scene you can change yourself.
 - **Movie Match:** suggestions from the films and genres you like, with a reason for each one.
 - **Group Night:** a room for 2 to 8 people. Everyone says what they feel like, votes privately, and sees the match together.
 - **Accounts:** private watchlists, recovery codes, data export and account deletion.

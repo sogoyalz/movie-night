@@ -35,7 +35,7 @@ export function BoxOfficeView({ initial }: { initial?: BoxOfficeCharts }) {
         <span className="chart-film"><span><strong>{film.title}</strong>{name !== 'yearly_winners' && <small>{film.year}</small>}</span><i style={{ width: `${Math.max(1, chart.value(film) / most * 100)}%` }} /></span>
         <span className="chart-value"><strong>{chart.text(film)}</strong><small>{chart.aside(film)}</small></span>
       </Link></li>)}</ol>
-      <p className="film-credit">Based on {query.data.film_count.toLocaleString('en-US')} films here with recorded earnings. Amounts come from Wikidata and are not adjusted for inflation, so older hits look smaller than they were.</p>
+      <p className="film-credit">Based on {query.data.film_count.toLocaleString('en-US')} films here with recorded earnings. Amounts come from Wikidata, with a few corrected from the AFI Catalog, and are not adjusted for inflation, so older hits look smaller than they were.</p>
     </>}
   </main>
 }

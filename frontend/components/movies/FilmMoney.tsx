@@ -29,6 +29,6 @@ export function FilmMoney({ movie }: { movie: MovieDetail }) {
         {takings.year_rank && takings.year_films > 2 && <li><strong>{ordinal(takings.year_rank)}</strong> of {takings.year_films} from {year}</li>}
       </ul>}
     </div>
-    <p className="film-credit">Amounts as recorded on Wikidata, not adjusted for inflation. Marketing costs are not included. <Link href="/box-office">See the box office charts</Link></p>
+    <p className="film-credit">Amounts come from Wikidata, with a few corrected from the AFI Catalog. They are not adjusted for inflation. Marketing costs are not included. <Link href="/box-office">See the box office charts</Link></p>
   </section></Reveal>
 }

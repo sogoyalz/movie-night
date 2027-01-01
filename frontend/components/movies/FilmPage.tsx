@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { CastList } from '@/components/movies/CastList'
 import { FilmAwards } from '@/components/movies/FilmAwards'
+import { FilmLookNote } from '@/components/movies/FilmLookNote'
 import { FilmMoney } from '@/components/movies/FilmMoney'
 import { FilmRecord } from '@/components/movies/FilmRecord'
 import { FilmStory } from '@/components/movies/FilmStory'
@@ -47,6 +48,7 @@ export function FilmPage({ slug, initialMovie }: { slug: string; initialMovie?: 
       <FilmStory movie={movie} />
       <CastList movie={movie} />
       {movie.trailer_embed_url && <Reveal><section className="cinema-trailer"><h2 className="film-heading">Trailer</h2><div className="video-shell"><iframe loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen src={movie.trailer_embed_url.replace('//www.youtube.com/', '//www.youtube-nocookie.com/')} title={`${movie.title} trailer`} /></div></section></Reveal>}
+      <FilmLookNote slug={slug} />
       <FilmMoney movie={movie} />
       <FilmAwards movie={movie} />
       <FilmRecord movie={movie} />

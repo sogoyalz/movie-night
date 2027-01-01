@@ -27,5 +27,6 @@ export function ExploreView({ initial }: { initial?: CollectionShelf[] }) {
         ? <div className="genre-doors">{shelf.items.map(item => <Link className="genre-door" key={item.name} href={collectionPath(shelf.kind, item.name)}><MovieArtwork src={item.backdrop_url} title={item.name} genres={[]} backdrop sizes="(max-width: 900px) 50vw, 25vw" /><div><h3>{capitalised(item.name)}</h3><small>{item.film_count} films</small></div></Link>)}</div>
         : <ul className="partner-list collection-links">{shelf.items.map(item => <li key={item.name}><Link href={collectionPath(shelf.kind, item.name)}><strong>{item.name}</strong><span>{item.film_count.toLocaleString('en-US')} films</span></Link></li>)}</ul>}
     </section></Reveal>)}
+    <Link className="onward" href="/cinematography"><strong>How films look</strong><span>New to cinematography? Move the camera, the light and the colours yourself.</span></Link>
   </main>
 }

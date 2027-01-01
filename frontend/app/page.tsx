@@ -39,6 +39,7 @@ export default async function Home() {
         <Link className="explore-door" href="/reel"><strong>The Reel</strong><span>Scroll through films one at a time, each with a fact worth knowing.</span></Link>
         <Link className="explore-door" href="/explore"><strong>Explore</strong><span>Every time-travel film, everything shot in Vancouver, all the Best Picture winners here.</span></Link>
         <Link className="explore-door" href="/box-office"><strong>Box office</strong><span>What films cost, what they earned, and which tiny ones got rich.</span></Link>
+        <Link className="explore-door" href="/cinematography"><strong>How films look</strong><span>New to cinematography? Move the camera, the light and the colours yourself.</span></Link>
       </section>
       <RecentFilms />
       <Reveal><section className="night-panel" aria-labelledby="social-title">

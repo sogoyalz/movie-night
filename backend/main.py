@@ -10,6 +10,7 @@ Responsibilities:
 """
 from __future__ import annotations
 
+import os
 import logging
 import logging.config
 import threading
@@ -271,6 +272,8 @@ def readiness_check():
         content={
             "status": "ready" if ready else "warming",
             "ready": ready,
+            # Render sets this. Publishing waits for it before the website follows.
+            "commit": os.getenv("RENDER_GIT_COMMIT"),
             **({} if settings.is_production else {"startup_sync": get_startup_sync_status()}),
         },
     )

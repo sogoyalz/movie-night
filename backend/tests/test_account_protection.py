@@ -74,7 +74,7 @@ class AccountProtectionTests(unittest.TestCase):
         browser = TestClient(app, base_url="http://localhost")
         with patch("app.core.config.Settings.is_production", True):
             self.assertEqual(browser.get("/health").json(), {"status": "healthy"})
-            self.assertEqual(set(browser.get("/health/ready").json()), {"status", "ready"})
+            self.assertEqual(set(browser.get("/health/ready").json()), {"status", "ready", "commit"})  # The code is public; publishing waits for this commit.
             self.assertNotIn("version", browser.get("/").json())
             self.assertIn("default-src 'none'", browser.get("/health/live").headers["content-security-policy"])
 

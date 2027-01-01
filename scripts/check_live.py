@@ -1,7 +1,8 @@
 """Check the live site and its scheduled jobs. Prints each problem; exits 1 if there is any.
 
-    python check_live.py --site https://... --api https://... --repo owner/name
+    python check_live.py --site https://... --api https://... [--repo owner/name]
 
+With --repo, the daily film job is checked too.
 Standard library only. GITHUB_TOKEN is optional and only raises GitHub's request limit.
 """
 import argparse
@@ -72,15 +73,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--site", required=True)
     parser.add_argument("--api", required=True)
-    parser.add_argument("--repo", required=True)
+    parser.add_argument("--repo")
     args = parser.parse_args()
     results = {
         "The server": attempt(lambda: api_ready(args.api), WAKE_SECONDS),
         "The home page": attempt(lambda: page_shows(args.site, "Movie Night"), 30),
         "A film page": attempt(lambda: page_shows(f"{args.site}/movies/inception", "Inception (2010)"), 30),
         "The film library": attempt(lambda: library_filled(args.site), 30),
-        "The daily film job": attempt(lambda: daily_job(args.repo, datetime.now(timezone.utc)), 30),
     }
+    if args.repo:
+        results["The daily film job"] = attempt(lambda: daily_job(args.repo, datetime.now(timezone.utc)), 30)
     for name, problem in results.items():
         print(f"- {name} {problem}" if problem else f"- {name}: fine")
     raise SystemExit(1 if any(results.values()) else 0)

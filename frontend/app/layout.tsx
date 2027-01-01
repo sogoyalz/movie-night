@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import { connection } from 'next/server'
 import { SiteFooter } from '@/components/shared/SiteFooter'
@@ -15,8 +15,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: 'Movie Night', template: '%s · Movie Night' },
   description: 'Discover films, save your watchlist, and choose what to watch together.',
+  appleWebApp: { title: 'Movie Night', capable: true, statusBarStyle: 'black' },
   openGraph: { siteName: 'Movie Night', type: 'website' },
 }
+
+export const viewport: Viewport = { themeColor: '#170e47' }
 
 export default async function RootLayout({
   children,

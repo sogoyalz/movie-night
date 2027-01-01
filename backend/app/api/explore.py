@@ -1,4 +1,5 @@
 """Pages made for wandering: people, collections, box office and the Reel."""
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
@@ -8,9 +9,11 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.movie import Movie
 from app.repositories.movies import demo_expression
-from app.schemas.explore import BoxOfficeCharts, CollectionShelf, CreditedFilm, FilmAddress, FilmCollection, FilmTakings, PersonProfile, ReelFilm, ReelPage
+from app.schemas.movie import MovieSummary
+from app.schemas.explore import BoxOfficeCharts, CollectionShelf, CreditedFilm, DailyFilm, DailyGuess, FilmAddress, FilmCollection, FilmTakings, PersonProfile, ReelFilm, ReelPage
 from app.services.box_office import box_office_charts, film_takings
 from app.services.collections import collection, collection_index
+from app.services.daily_film import film_for, judge, puzzle, today
 from app.services.movie_serialization import serialize_summary
 from app.services.people import person_profile
 from app.services.reel import reel_page
@@ -61,3 +64,36 @@ def read_film_takings(movie_id: Annotated[int, Path(ge=1, le=2147483647)], db: S
 def read_reel(seed: int = Query(default=0, ge=0, le=99), page: int = Query(default=1, ge=1, le=2000), genre: str | None = Query(default=None, max_length=40), db: Session = Depends(get_db)):
     found = reel_page(db, seed, page, genre)
     return ReelPage(items=[ReelFilm(**serialize_summary(movie).model_dump(), hook=hook) for movie, hook in found["items"]], next_page=found["next_page"])
+
+
+def playable_day(day: date | None = Query(default=None)) -> date:
+    """Today, or yesterday for someone who was still playing at midnight. Later days stay secret."""
+    now = today()
+    if day is not None and day not in (now, now - timedelta(days=1)):
+        raise HTTPException(status_code=404, detail="That day’s film is not open")
+    return day or now
+
+
+@router.get("/daily-film", response_model=DailyFilm)
+def read_daily_film(day: date = Depends(playable_day), db: Session = Depends(get_db)):
+    found = puzzle(db, day)
+    if found is None:
+        raise HTTPException(status_code=404, detail="There is no film to guess yet")
+    return found
+
+
+@router.get("/daily-film/guess", response_model=DailyGuess)
+def read_daily_guess(movie_id: Annotated[int, Query(ge=1, le=2147483647)], day: date = Depends(playable_day), db: Session = Depends(get_db)):
+    guess = db.get(Movie, movie_id)
+    found = judge(db, day, guess) if guess else None
+    if found is None:
+        raise HTTPException(status_code=404, detail="Movie not found")
+    return found
+
+
+@router.get("/daily-film/answer", response_model=MovieSummary)
+def read_daily_answer(day: date = Depends(playable_day), db: Session = Depends(get_db)):
+    movie = film_for(db, day)
+    if movie is None:
+        raise HTTPException(status_code=404, detail="There is no film to guess yet")
+    return serialize_summary(movie)

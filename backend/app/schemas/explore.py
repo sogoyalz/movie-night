@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -106,3 +107,22 @@ class ReelFilm(MovieSummary):
 class ReelPage(BaseModel):
     items: list[ReelFilm]
     next_page: int | None = None
+
+
+class DailyFilm(BaseModel):
+    day: date
+    number: int
+    tries: int
+    picture: str
+    focus: list[float]
+    clues: list[str]
+    next_at: datetime
+
+
+class DailyGuess(BaseModel):
+    correct: bool
+    title: str
+    released: int
+    year: Literal["same", "later", "earlier"]
+    genres: list[str]
+    people: list[str]

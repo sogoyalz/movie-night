@@ -5,7 +5,7 @@ import { SITE_URL } from '@/lib/site'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const PAGES = ['', '/movies', '/discover', '/upcoming', '/reel', '/explore', '/cinematography', '/box-office', '/recommendations', '/movie-night', '/compare', '/about', '/privacy', '/terms']
+const PAGES = ['', '/movies', '/discover', '/upcoming', '/reel', '/explore', '/guess', '/cinematography', '/box-office', '/recommendations', '/movie-night', '/compare', '/about', '/privacy', '/terms']
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // An outage must fail here. A short list would tell search engines the films are gone.

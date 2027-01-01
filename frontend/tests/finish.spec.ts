@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 
-const PAGES = ['/', '/movies', '/movies/chat-0', '/discover', '/upcoming', '/reel', '/explore', '/cinematography', '/box-office', '/search?q=film', '/recommendations', '/movie-night', '/compare?ids=1,2', '/watchlist', '/history', '/account-security', '/about', '/privacy', '/terms', '/no-such-page']
+const PAGES = ['/', '/movies', '/movies/chat-0', '/discover', '/upcoming', '/reel', '/explore', '/guess', '/cinematography', '/box-office', '/search?q=film', '/recommendations', '/movie-night', '/compare?ids=1,2', '/watchlist', '/history', '/account-security', '/about', '/privacy', '/terms', '/no-such-page']
 
 for (const [name, viewport] of [['a computer', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 844 }]] as const) {
   test(`no page has a known accessibility fault on ${name}`, async ({ browser }) => {

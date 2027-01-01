@@ -36,6 +36,7 @@ export default async function Home() {
     <div className="home-content">
       <section id="tonight" className="home-chapter"><Reveal><SectionHeading title="Everyone’s watching" href="/movies" action="See the library" />{homepage ? <TrendingMovies movies={homepage.trending} /> : <EmptyState title="Films are on their way" description="They’ll appear here once the film library is awake." />}</Reveal></section>
       <section className="home-chapter explore-doors" aria-label="More ways in">
+        <Link className="explore-door explore-door-wide" href="/guess"><strong>Guess the film</strong><span>One a day, seen from far too close. You get six tries.</span></Link>
         <Link className="explore-door" href="/reel"><strong>The Reel</strong><span>Scroll through films one at a time, each with a fact worth knowing.</span></Link>
         <Link className="explore-door" href="/explore"><strong>Explore</strong><span>Every time-travel film, everything shot in Vancouver, all the Best Picture winners here.</span></Link>
         <Link className="explore-door" href="/box-office"><strong>Box office</strong><span>What films cost, what they earned, and which tiny ones got rich.</span></Link>

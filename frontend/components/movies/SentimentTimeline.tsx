@@ -72,16 +72,16 @@ export function SentimentTimeline({ payload }: { payload: SentimentTimelineRespo
             <YAxis domain={[-1, 1]} stroke="#98a2b3" yAxisId="sentiment" />
             <YAxis allowDecimals={false} orientation="right" stroke="#98a2b3" yAxisId="volume" />
             <Tooltip
-              formatter={(value: number, name: string) => {
+              formatter={(value, name) => {
                 if (name === 'avg_sentiment') {
-                  return [value.toFixed(2), 'Avg sentiment']
+                  return [Number(value).toFixed(2), 'Avg sentiment']
                 }
                 if (name === 'review_count') {
                   return [value, 'Review count']
                 }
                 return [value, name]
               }}
-              labelFormatter={(label) => formatWeekLabel(label)}
+              labelFormatter={(label) => formatWeekLabel(String(label))}
             />
             <ReferenceLine stroke="rgba(255,255,255,0.2)" y={0} yAxisId="sentiment" />
             <Bar dataKey="review_count" fill="rgba(255,255,255,0.16)" radius={[8, 8, 0, 0]} yAxisId="volume" />

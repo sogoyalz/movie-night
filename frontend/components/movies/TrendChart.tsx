@@ -20,7 +20,7 @@ export function TrendChart({ history }: { history: AnalyticsHistoryResponse }) {
             <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
             <XAxis dataKey="snapshot_date" stroke="#98a2b3" />
             <YAxis stroke="#98a2b3" />
-            <Tooltip formatter={(value: number) => formatCompactNumber(value)} />
+            <Tooltip formatter={(value) => formatCompactNumber(Number(value))} />
             <Line type="monotone" dataKey="hype_score" stroke="#f1f1f1" strokeWidth={3} dot={false} />
             <Line type="monotone" dataKey="buzz_score" stroke="#bcbcbc" strokeWidth={3} dot={false} />
             <Line type="monotone" dataKey="google_trends_score" stroke="#7f7f7f" strokeWidth={2} dot={false} />

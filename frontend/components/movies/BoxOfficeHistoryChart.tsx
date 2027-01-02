@@ -24,7 +24,7 @@ export function BoxOfficeHistoryChart({ movie }: { movie: MovieDetail }) {
             <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
             <XAxis dataKey="label" stroke="#98a2b3" />
             <YAxis stroke="#98a2b3" tickFormatter={formatCurrency} />
-            <Tooltip formatter={(value: number) => formatCurrency(value)} />
+            <Tooltip formatter={(value) => formatCurrency(Number(value))} />
             <Area dataKey="value_usd" stroke="#f1f1f1" fill="rgba(255,255,255,0.22)" />
           </AreaChart>
         </ResponsiveContainer>
